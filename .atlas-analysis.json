@@ -1,0 +1,168 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "FFmpeg",
+  "projectDescription": "A complete, cross-platform solution to record, convert and stream audio and video.",
+  "theme": "aspen",
+  "primaryColor": "#00c853",
+  "lightColor": "#69f0ae",
+  "darkColor": "#00a844",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Command-Line Tools",
+            "pages": [
+              "tools/ffmpeg",
+              "tools/ffplay",
+              "tools/ffprobe",
+              "tools/additional-tools"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/encoding",
+              "guides/decoding",
+              "guides/filtering",
+              "guides/streaming",
+              "guides/hardware-acceleration",
+              "guides/format-conversion"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/build-options",
+              "configuration/runtime-options",
+              "configuration/presets"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Libraries",
+        "groups": [
+          {
+            "group": "Core Libraries",
+            "pages": [
+              "libraries/overview",
+              "libraries/libavcodec",
+              "libraries/libavformat",
+              "libraries/libavutil",
+              "libraries/libavfilter",
+              "libraries/libavdevice",
+              "libraries/libswresample",
+              "libraries/libswscale"
+            ]
+          },
+          {
+            "group": "API Examples",
+            "pages": [
+              "api/decode-audio",
+              "api/decode-video",
+              "api/encode-audio",
+              "api/encode-video",
+              "api/filtering",
+              "api/muxing-demuxing",
+              "api/transcoding"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Codecs & Formats",
+            "pages": [
+              "reference/codecs",
+              "reference/encoders",
+              "reference/decoders",
+              "reference/formats",
+              "reference/demuxers",
+              "reference/muxers"
+            ]
+          },
+          {
+            "group": "Filters & Devices",
+            "pages": [
+              "reference/filters",
+              "reference/audio-filters",
+              "reference/video-filters",
+              "reference/input-devices",
+              "reference/output-devices"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "reference/bitstream-filters",
+              "reference/protocols",
+              "reference/pixel-formats",
+              "reference/sample-formats"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Development",
+        "groups": [
+          {
+            "group": "Contributing",
+            "pages": [
+              "development/building-from-source",
+              "development/contributing",
+              "development/code-style",
+              "development/testing"
+            ]
+          },
+          {
+            "group": "Developer Resources",
+            "pages": [
+              "development/architecture",
+              "development/api-changes",
+              "development/optimization",
+              "development/multithreading"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Command-line tools for video/audio processing (ffmpeg, ffplay, ffprobe)",
+    "Comprehensive codec support (H.264, H.265/HEVC, VP9, AV1, AAC, MP3, Opus)",
+    "Format conversion and container multiplexing (MP4, MKV, WebM, HLS, RTMP)",
+    "Advanced audio/video filtering with libavfilter",
+    "Hardware acceleration support (NVIDIA NVENC, Intel QSV, AMD VCE, VAAPI)",
+    "Streaming protocols (RTMP, RTSP, HLS, DASH)",
+    "Cross-platform C libraries for multimedia integration"
+  ],
+  "publicApiSurface": [
+    "ffmpeg - Main command-line tool for conversion and processing",
+    "ffplay - Multimedia player",
+    "ffprobe - Stream analyzer and metadata inspector",
+    "libavcodec - Codec encoding/decoding library",
+    "libavformat - Format muxing/demuxing library",
+    "libavutil - Utility functions library",
+    "libavfilter - Audio/video filtering library",
+    "libavdevice - Device input/output library",
+    "libswresample - Audio resampling library",
+    "libswscale - Video scaling and color conversion library",
+    "avcodec_send_packet() / avcodec_receive_frame()",
+    "avformat_open_input() / avformat_find_stream_info()",
+    "av_read_frame() / av_write_frame()",
+    "avfilter_graph_create_filter()",
+    "sws_scale() / swr_convert()"
+  ]
+}
