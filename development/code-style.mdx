@@ -1,0 +1,507 @@
+---
+title: Code Style Guide
+description: FFmpeg coding standards, formatting conventions, and best practices for contributors
+---
+
+FFmpeg maintains consistent code style across the project. Follow these guidelines when contributing code.
+
+## Code Formatting
+
+### Basic Rules
+
+<CardGroup cols={2}>
+  <Card title="Indent Size" icon="arrow-right">
+    **4 spaces** for indentation
+  </Card>
+  <Card title="Style" icon="brackets-curly">
+    **K&R** coding style
+  </Card>
+  <Card title="TAB Character" icon="ban">
+    **Forbidden** outside Makefiles
+  </Card>
+  <Card title="Line Length" icon="ruler">
+    **80 characters** (when it improves readability)
+  </Card>
+</CardGroup>
+
+<Warning>
+  Commits containing TAB characters or trailing whitespace will be **rejected** by the git repository.
+</Warning>
+
+The style is inspired by `indent -i4 -kr -nut`.
+
+### Spacing and Operators
+
+#### Spaces Around Keywords
+
+<CodeGroup>
+```c Good Example
+// Correct spacing
+if (condition)
+    av_foo();
+
+for (size_t i = 0; i < len; i++)
+    av_bar(i);
+
+size_t size = 0;
+```
+
+```c Bad Example  
+// Incorrect - spaces inside parentheses
+if ( condition )
+    av_foo();
+```
+</CodeGroup>
+
+**Rule:** Space after `if`, `do`, `while`, `for` keywords and around assignments. No spaces between parentheses and conditions unless it improves readability.
+
+#### Minimal Parentheses
+
+<CodeGroup>
+```c Good Example
+// Correct - no unnecessary parentheses
+int fields = ilace ? 2 : 1;
+```
+
+```c Avoid
+// Unnecessary parentheses
+int fields = (ilace) ? (2) : (1);
+```
+</CodeGroup>
+
+### Braces and Blocks
+
+#### Single-Line Blocks
+
+<CodeGroup>
+```c Good Example
+// Correct - braces only with else
+if (bits_pixel == 24) {
+    avctx->pix_fmt = AV_PIX_FMT_BGR24;
+} else if (bits_pixel == 8) {
+    avctx->pix_fmt = AV_PIX_FMT_GRAY8;
+} else
+    return AVERROR_INVALIDDATA;
+```
+
+```c Avoid
+// Don't wrap single-line blocks alone
+if (condition) {
+    single_statement();
+}
+```
+</CodeGroup>
+
+**Rule:** Don't wrap single-line blocks in braces. Use braces only if there's an accompanying else statement.
+
+### Assignments in Conditions
+
+<CodeGroup>
+```c Good Example
+// Preferred - clear separation
+video_enc->chroma_intra_matrix = av_mallocz(sizeof(*video_enc->chroma_intra_matrix) * 64);
+if (!video_enc->chroma_intra_matrix)
+    return AVERROR(ENOMEM);
+```
+
+```c Acceptable
+// OK for iteration
+while ((entry = av_dict_iterate(options, entry)))
+    av_log(ctx, AV_LOG_INFO, "Item '%s': '%s'\n", entry->key, entry->value);
+```
+
+```c Bad Example
+// Avoid - hard to read
+if (!(video_enc->chroma_intra_matrix = av_mallocz(sizeof(*video_enc->chroma_intra_matrix) * 64)))
+    return AVERROR(ENOMEM);
+```
+</CodeGroup>
+
+**Rule:** Avoid assignments in conditions where it makes sense. Exception: iteration patterns like `while ((entry = av_dict_iterate(...)))`.
+
+### Pointer Declarations
+
+<CodeGroup>
+```c Good Example
+// Correct - asterisk with variable
+AVStream *stream;
+```
+
+```c Bad Example
+// Incorrect - asterisk with type
+AVStream* stream;
+```
+</CodeGroup>
+
+**Rule:** When declaring a pointer, the `*` goes with the variable, not the type.
+
+## Naming Conventions
+
+### Functions and Variables
+
+**Format:** lowercase with underscores
+
+```c
+// Good
+avfilter_get_video_buffer()
+int frame_count;
+const char *codec_name;
+```
+
+```c
+// Bad
+AVFilterGetVideo()
+int FrameCount;
+```
+
+### Types
+
+**Format:** CamelCase for structs, unions, and enums
+
+```c
+// Correct
+typedef struct AVFoo {
+    int member;
+} AVFoo;
+
+typedef enum AVColorSpace {
+    AVCOL_SPC_RGB,
+    AVCOL_SPC_BT709
+} AVColorSpace;
+```
+
+**Rule:** All structs and unions should be typedeffed to the same name as the struct/union tag. Enums typically are not typedeffed.
+
+### Constants and Macros
+
+**Format:** UPPERCASE
+
+```c
+// Correct
+#define MAX_BUFFER_SIZE 1024
+#define AV_CODEC_ID_H264
+enum { H264_NAL_SPS, H264_NAL_PPS };
+```
+
+**Exception:** Macros masquerading as functions use function naming:
+
+```c
+#define av_clip(a, min, max)  // lowercase
+```
+
+### Namespacing
+
+<Tabs>
+  <Tab title="File Scope">
+    **No prefix** for local variables and static functions:
+    ```c
+    static int decode_frame(AVCodecContext *avctx)
+    {
+        int ret;  // No prefix needed
+        // ...
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Library Internal">
+    **`ff_` prefix** for functions/variables used internally within one library:
+    ```c
+    ff_w64_demuxer
+    ff_parse_nal_units()
+    ```
+  </Tab>
+  
+  <Tab title="Cross-Library">
+    **`avpriv_` prefix** for internal use across multiple libraries:
+    ```c
+    avpriv_report_missing_feature()
+    ```
+  </Tab>
+  
+  <Tab title="Public API">
+    **Library-specific prefix** for public symbols:
+    - `av_` - common
+    - `avformat_` - libavformat
+    - `avcodec_` - libavcodec
+    - `swr_` - libswresample
+    
+    ```c
+    av_malloc()
+    avformat_open_input()
+    avcodec_find_decoder()
+    ```
+  </Tab>
+</Tabs>
+
+### Reserved Names
+
+<Warning>
+  **Avoid these patterns:**
+  - Identifiers ending in `_t` (reserved by POSIX)
+  - Names starting with `__` (reserved by C standard)
+  - Names starting with `_` followed by uppercase (reserved by C standard)
+  - Names starting with `_` for externally visible symbols
+</Warning>
+
+**When in doubt:** Don't start names with `_`.
+
+## Comments and Documentation
+
+### Doxygen Format
+
+**Use JavaDoc/Doxygen syntax** for all API documentation:
+
+```c
+/**
+ * @file
+ * H.264 decoder.
+ * @author John Doe
+ */
+
+/**
+ * Decode one frame.
+ * 
+ * This function decodes a single video frame from the input buffer.
+ * 
+ * @param avctx codec context
+ * @param frame output frame
+ * @param got_frame set to 1 if frame was decoded
+ * @param pkt input packet
+ * @return number of bytes consumed, or negative error code
+ */
+int decode_frame(AVCodecContext *avctx, AVFrame *frame,
+                 int *got_frame, AVPacket *pkt);
+```
+
+### Documentation Rules
+
+<AccordionGroup>
+  <Accordion title="Functions">
+    All non-trivial functions need comments explaining what they do (minimum one sentence).
+    
+    ```c
+    /**
+     * Summary sentence.
+     * More detailed description if needed.
+     * 
+     * @param param1 description
+     * @param param2 description  
+     * @return return value description
+     */
+    ```
+  </Accordion>
+
+  <Accordion title="Structures">
+    Document all structures and their members:
+    
+    ```c
+    /**
+     * Codec context.
+     */
+    typedef struct AVCodecContext {
+        int width;  /**< picture width */
+        int height; ///< picture height
+        
+        /** Sample rate in Hz */
+        int sample_rate;
+    } AVCodecContext;
+    ```
+  </Accordion>
+
+  <Accordion title="Syntax">
+    - Use `///` or `/**` for Doxygen comments (not `//!`)
+    - Use `@param` not `\param`
+    - Use `@return` not `\return`
+    - Use `@@` syntax for all markup commands
+  </Accordion>
+</AccordionGroup>
+
+## Editor Configuration
+
+### Vim
+
+Add to your `.vimrc`:
+
+```vim
+" FFmpeg coding style
+set expandtab
+set shiftwidth=4
+set softtabstop=4
+set cindent
+set cinoptions=(0
+
+" Allow tabs in Makefiles
+autocmd FileType make,automake set noexpandtab shiftwidth=8 softtabstop=8
+
+" Highlight forbidden whitespace
+highlight ForbiddenWhitespace ctermbg=red guibg=red
+match ForbiddenWhitespace /\s\+$\|\t/
+autocmd InsertEnter * match ForbiddenWhitespace /\t\|\s\+\%#\@<!$/
+```
+
+### Emacs
+
+Add to your `.emacs.d/init.el`:
+
+```elisp
+(c-add-style "ffmpeg"
+             '("k&r"
+               (c-basic-offset . 4)
+               (indent-tabs-mode . nil)
+               (show-trailing-whitespace . t)
+               (c-offsets-alist
+                (statement-cont . (c-lineup-assignments +)))
+               )
+             )
+(setq c-default-style "ffmpeg")
+```
+
+## Best Practices
+
+### Consistency in Existing Files
+
+<Note>
+  When working on a file that doesn't follow these guidelines:
+  - Change only the parts you're editing to follow the guidelines
+  - Do NOT make unrelated formatting changes throughout the file
+  - Cosmetic changes should be in separate patches
+</Note>
+
+### Miscellaneous
+
+- **Casts:** Use only when necessary
+- **Parentheses:** Avoid if they don't improve understanding
+- **Readability First:** The 80-character limit is a guideline—prioritize readability
+
+### Cosmetic Changes
+
+<Warning>
+  **Cosmetic changes must be separate from functional changes.**
+  
+  Patches mixing formatting and functional changes will be rejected.
+</Warning>
+
+**Large Indentation Changes:**
+
+If adding `if() { ... }` around a large block (>5 lines):
+- Either do NOT change the indentation of the inner part, OR
+- Do so in a separate commit
+
+## Language-Specific Rules
+
+### C Language Features
+
+**Required:**
+- ISO C11 for internal code
+- C99 for public headers
+
+**Prohibited:**
+- Variable-length arrays
+- Complex numbers
+
+**Conditional:**
+- Compiler-specific extensions may be used but code must compile without them
+
+### Assembly Code
+
+<Tabs>
+  <Tab title="x86">
+    **Syntax:** NASM
+    
+    ```nasm
+    ; x86 assembly example
+    cglobal func_name
+        mov     rax, rdi
+        ret
+    ```
+  </Tab>
+  
+  <Tab title="ARM/RISC-V">
+    **Syntax:** GAS
+    
+    ```asm
+    // ARM assembly example  
+    function func_name, export=1
+        mov     x0, x1
+        ret
+    endfunc
+    ```
+  </Tab>
+</Tabs>
+
+**Testing Requirement:**
+
+<Warning>
+  All new assembly must include `checkasm` tests. Tests for existing assembly are strongly encouraged.
+</Warning>
+
+```bash
+# Run assembly tests
+make checkasm
+./tests/checkasm/checkasm
+```
+
+## Code Quality
+
+### Memory Management
+
+```c
+// Use av_malloc family
+void *ptr = av_malloc(size);
+if (!ptr)
+    return AVERROR(ENOMEM);
+
+// Always check allocations
+AVFrame *frame = av_frame_alloc();
+if (!frame) {
+    // Clean up and return error
+    av_free(ptr);
+    return AVERROR(ENOMEM);
+}
+```
+
+### Error Handling
+
+```c
+// Check and forward error codes
+int ret = some_function();
+if (ret < 0)
+    return ret;
+
+// Use goto for cleanup
+int complex_function(void)
+{
+    AVFrame *frame = av_frame_alloc();
+    uint8_t *buffer = av_malloc(1024);
+    int ret = 0;
+    
+    if (!frame || !buffer) {
+        ret = AVERROR(ENOMEM);
+        goto end;
+    }
+    
+    // ... processing ...
+    
+end:
+    av_frame_free(&frame);
+    av_free(buffer);
+    return ret;
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Contributing Guide" icon="code-pull-request" href="/development/contributing">
+    Learn how to submit patches
+  </Card>
+  <Card title="Development Policy" icon="book-open" href="https://ffmpeg.org/developer.html#Development-Policy">
+    Read the complete development policy
+  </Card>
+  <Card title="Testing" icon="flask" href="/development/testing">
+    Run FATE tests on your code
+  </Card>
+  <Card title="Building" icon="hammer" href="/development/building-from-source">
+    Build FFmpeg from source
+  </Card>
+</CardGroup>

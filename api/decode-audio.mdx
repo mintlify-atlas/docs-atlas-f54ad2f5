@@ -1,0 +1,150 @@
+---
+title: Audio Decoding
+description: Decode compressed audio data to raw PCM format
+---
+
+This example demonstrates how to decode audio data from an MP2 file using libavcodec. It shows the core decoding workflow: parsing input data, sending packets to the decoder, and receiving decoded frames.
+
+## Overview
+
+The example decodes MP2 audio data and outputs raw PCM samples that can be played with ffplay. It demonstrates:
+
+- Setting up an audio decoder
+- Using the parser to split raw data into packets
+- The send/receive decoding pattern
+- Writing decoded audio samples to a file
+
+## Key Components
+
+### Decoder Setup
+
+The example initializes the MP2 decoder and parser:
+
+```c
+/* find the MPEG audio decoder */
+codec = avcodec_find_decoder(AV_CODEC_ID_MP2);
+if (!codec) {
+    fprintf(stderr, "Codec not found\n");
+    exit(1);
+}
+
+parser = av_parser_init(codec->id);
+if (!parser) {
+    fprintf(stderr, "Parser not found\n");
+    exit(1);
+}
+
+c = avcodec_alloc_context3(codec);
+if (!c) {
+    fprintf(stderr, "Could not allocate audio codec context\n");
+    exit(1);
+}
+
+if (avcodec_open2(c, codec, NULL) < 0) {
+    fprintf(stderr, "Could not open codec\n");
+    exit(1);
+}
+```
+
+### Parsing Input Data
+
+The parser splits raw input data into complete packets:
+
+```c
+ret = av_parser_parse2(parser, c, &pkt->data, &pkt->size,
+                       data, data_size,
+                       AV_NOPTS_VALUE, AV_NOPTS_VALUE, 0);
+if (ret < 0) {
+    fprintf(stderr, "Error while parsing\n");
+    exit(1);
+}
+data      += ret;
+data_size -= ret;
+```
+
+### Decoding Function
+
+The core decoding loop uses the send/receive pattern:
+
+```c
+static void decode(AVCodecContext *dec_ctx, AVPacket *pkt, AVFrame *frame,
+                   FILE *outfile)
+{
+    int i, ch;
+    int ret, data_size;
+
+    /* send the packet with the compressed data to the decoder */
+    ret = avcodec_send_packet(dec_ctx, pkt);
+    if (ret < 0) {
+        fprintf(stderr, "Error submitting the packet to the decoder\n");
+        exit(1);
+    }
+
+    /* read all the output frames (in general there may be any number of them */
+    while (ret >= 0) {
+        ret = avcodec_receive_frame(dec_ctx, frame);
+        if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
+            return;
+        else if (ret < 0) {
+            fprintf(stderr, "Error during decoding\n");
+            exit(1);
+        }
+        data_size = av_get_bytes_per_sample(dec_ctx->sample_fmt);
+        if (data_size < 0) {
+            fprintf(stderr, "Failed to calculate data size\n");
+            exit(1);
+        }
+        for (i = 0; i < frame->nb_samples; i++)
+            for (ch = 0; ch < dec_ctx->ch_layout.nb_channels; ch++)
+                fwrite(frame->data[ch] + data_size*i, 1, data_size, outfile);
+    }
+}
+```
+
+## Important API Patterns
+
+### Send/Receive Model
+
+1. **avcodec_send_packet()** - Submit compressed packet to decoder
+2. **avcodec_receive_frame()** - Retrieve decoded frame
+3. Loop until `AVERROR(EAGAIN)` or `AVERROR_EOF`
+
+### Flushing the Decoder
+
+Always flush the decoder at end of input:
+
+```c
+/* flush the decoder */
+pkt->data = NULL;
+pkt->size = 0;
+decode(c, pkt, decoded_frame, outfile);
+```
+
+### Memory Management
+
+Proper cleanup is essential:
+
+```c
+avcodec_free_context(&c);
+av_parser_close(parser);
+av_frame_free(&decoded_frame);
+av_packet_free(&pkt);
+```
+
+## Usage
+
+```bash
+./decode_audio input.mp2 output.pcm
+```
+
+Play the output:
+
+```bash
+ffplay -f s16le -ac 2 -ar 44100 output.pcm
+```
+
+## Related Examples
+
+- [Video Decoding](/api/decode-video) - Decode video frames
+- [Audio Encoding](/api/encode-audio) - Encode audio to compressed format
+- [Demuxing and Decoding](/api/muxing-demuxing) - Decode from container formats

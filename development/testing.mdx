@@ -1,0 +1,580 @@
+---
+title: Testing with FATE
+description: Complete guide to FFmpeg's Automated Testing Environment (FATE) - running tests, writing new tests, and contributing test results
+---
+
+FATE (FFmpeg Automated Testing Environment) is an extensive regression test suite that ensures code quality and prevents regressions across platforms.
+
+## Overview
+
+FATE consists of two main components:
+
+<CardGroup cols={2}>
+  <Card title="Client-Side Testing" icon="laptop">
+    Run tests locally on your machine during development
+  </Card>
+  <Card title="Server-Side Aggregation" icon="server">
+    Submit and view results at [fate.ffmpeg.org](http://fate.ffmpeg.org/)
+  </Card>
+</CardGroup>
+
+<Info>
+  Visit [http://fate.ffmpeg.org/](http://fate.ffmpeg.org/) to see test results from various platforms and configurations.
+</Info>
+
+## Running FATE Locally
+
+### Initial Setup
+
+<Steps>
+  <Step title="Configure FFmpeg with samples path">
+    Specify the location of test samples during configuration:
+    ```bash
+    ./configure --samples=/path/to/fate-suite
+    ```
+  </Step>
+
+  <Step title="Download test samples">
+    Synchronize the FATE test suite samples:
+    ```bash
+    make fate-rsync
+    ```
+    
+    <Note>
+      This downloads the required test media files. The suite is several gigabytes in size.
+    </Note>
+  </Step>
+
+  <Step title="Run the tests">
+    Execute the complete test suite:
+    ```bash
+    make fate
+    ```
+  </Step>
+</Steps>
+
+### Alternative Sample Configuration
+
+If you didn't set the samples path during configuration, you can specify it when running tests:
+
+<Tabs>
+  <Tab title="Make Variable">
+    ```bash
+    make fate-rsync SAMPLES=/path/to/fate-suite
+    make fate SAMPLES=/path/to/fate-suite
+    ```
+  </Tab>
+  
+  <Tab title="Environment Variable">
+    ```bash
+    export FATE_SAMPLES=/path/to/fate-suite
+    make fate-rsync
+    make fate
+    ```
+  </Tab>
+  
+  <Tab title="Single Command">
+    ```bash
+    FATE_SAMPLES=/path/to/fate-suite make fate-rsync
+    FATE_SAMPLES=/path/to/fate-suite make fate
+    ```
+  </Tab>
+</Tabs>
+
+<Warning>
+  **Path Requirements:**
+  - Do NOT use `~` to indicate home directory (shell nuances cause failures)
+  - On Windows: path must be relative to the FFmpeg source directory
+  - Use absolute paths on other platforms
+</Warning>
+
+## Test Configuration Options
+
+### Assert Levels
+
+For maximum test coverage, increase the assertion level:
+
+```bash
+./configure --assert-level=2
+make fate
+```
+
+<Note>
+  Higher assert levels increase test coverage but may impact performance. Default assertions are disabled.
+</Note>
+
+### Custom Test Wrapper
+
+Run tests under a custom wrapper (e.g., valgrind, qemu):
+
+```bash
+# During configuration
+./configure --target-exec='valgrind --leak-check=full'
+
+# Or via Make variable
+make fate TARGET_EXEC='qemu-arm -L /usr/arm-linux-gnueabi'
+```
+
+## FATE Makefile Targets
+
+### Common Targets
+
+<AccordionGroup>
+  <Accordion title="fate - Run all tests">
+    ```bash
+    make fate
+    ```
+    Executes the complete FATE regression suite. Requires samples to be configured.
+  </Accordion>
+
+  <Accordion title="fate-list - List all tests">
+    ```bash
+    make fate-list
+    ```
+    Displays all available test targets. Useful for identifying specific tests to run.
+  </Accordion>
+
+  <Accordion title="fate-rsync - Download samples">
+    ```bash
+    make fate-rsync
+    ```
+    Downloads or synchronizes test sample files from the FATE server.
+  </Accordion>
+
+  <Accordion title="fate-list-failing - Show failed tests">
+    ```bash
+    make fate-list-failing
+    ```
+    Lists tests that failed during the last execution.
+  </Accordion>
+
+  <Accordion title="fate-clear-reports - Clear old results">
+    ```bash
+    make fate-clear-reports
+    ```
+    Removes test reports from previous runs (cleans up stale results).
+  </Accordion>
+</AccordionGroup>
+
+### Running Specific Tests
+
+Run individual tests by prefixing the test name with `fate-`:
+
+```bash
+# List all tests
+make fate-list
+
+# Run specific tests
+make fate-ffprobe_compact fate-ffprobe_xml
+
+# Run all vp9 tests
+make fate-vp9
+
+# Run a single decoder test
+make fate-h264-conformance-ba1_sony_d
+```
+
+## FATE Variables
+
+### Verbosity Control
+
+<Tabs>
+  <Tab title="V=0 (Minimal)">
+    ```bash
+    make fate V=0
+    ```
+    Shows just the test arguments.
+  </Tab>
+  
+  <Tab title="V=1 (Standard)">
+    ```bash
+    make fate V=1
+    ```
+    Shows the command used in each test.
+  </Tab>
+  
+  <Tab title="V=2 (Verbose)">
+    ```bash
+    make fate V=2
+    ```
+    Shows everything including full output.
+  </Tab>
+</Tabs>
+
+### Threading Options
+
+**THREADS** - Control thread count for testing thread-safety:
+
+```bash
+# Test with 4 threads
+make fate THREADS=4
+
+# Test with random thread count (up to 16)
+make fate THREADS=random
+
+# Test with random thread count (up to 99)
+make fate THREADS=random99
+```
+
+<Info>
+  Using `THREADS=random` helps detect thread-related regressions. The thread count used for failed tests is written to the error file.
+</Info>
+
+**THREAD_TYPE** - Specify threading strategy:
+
+```bash
+# Test slice threading
+make fate THREAD_TYPE=slice
+
+# Test frame threading  
+make fate THREAD_TYPE=frame
+
+# Test both (default)
+make fate THREAD_TYPE=slice+frame
+```
+
+### Advanced Variables
+
+<AccordionGroup>
+  <Accordion title="SAMPLES - Sample files path">
+    ```bash
+    make fate SAMPLES=/path/to/fate-suite
+    ```
+    Override the samples directory location.
+  </Accordion>
+
+  <Accordion title="CPUFLAGS - CPU feature control">
+    ```bash
+    make fate CPUFLAGS='-sse2'
+    ```
+    Test with specific CPU flags enabled or disabled.
+  </Accordion>
+
+  <Accordion title="HWACCEL - Hardware acceleration">
+    ```bash
+    make fate HWACCEL=vaapi
+    ```
+    Test hardware acceleration. Default is `none`.
+  </Accordion>
+
+  <Accordion title="GEN - Generate references">
+    ```bash
+    make fate GEN=1
+    ```
+    Generate missing or mismatched reference files.
+    
+    <Warning>
+      Use carefully! Only generate references when you're certain the output is correct.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="KEEP - Keep temp files">
+    ```bash
+    make fate KEEP=1
+    ```
+    Preserve temporary files when tests succeed (default: 0). Failed tests always keep files.
+  </Accordion>
+</AccordionGroup>
+
+### Example Combinations
+
+```bash
+# Comprehensive test run
+make V=1 SAMPLES=/var/fate/samples THREADS=2 CPUFLAGS=mmx fate
+
+# Test with valgrind
+make fate TARGET_EXEC='valgrind --leak-check=full' THREADS=1
+
+# Quick test of specific component
+make fate-vp9 V=2 THREADS=random
+```
+
+## Submitting Results to FATE Server
+
+### Prerequisites
+
+<Steps>
+  <Step title="Check for uniqueness">
+    Visit [http://fate.ffmpeg.org/](http://fate.ffmpeg.org/) to ensure your CPU, OS, and compiler combination isn't already covered.
+  </Step>
+
+  <Step title="Create configuration file">
+    Copy the template and customize it:
+    ```bash
+    cp doc/fate_config.sh.template ~/my_fate_config.sh
+    ```
+    
+    Edit the configuration file with your settings:
+    - `slot`: Your unique identifier (e.g., `x86_64-linux-gcc-11.2`)
+    - `samples`: Path to fate-suite
+    - `workdir`: Working directory for results
+  </Step>
+
+  <Step title="Test locally first">
+    Run with `fate_recv` commented out:
+    ```bash
+    tests/fate.sh ~/my_fate_config.sh
+    ```
+    
+    Verify these files are created in `$workdir`:
+    - `configure.log`
+    - `compile.log`
+    - `test.log`
+    - `report`
+    - `version`
+  </Step>
+</Steps>
+
+### Setting Up SSH Access
+
+<Steps>
+  <Step title="Generate SSH key">
+    ```bash
+    ssh-keygen -t rsa -b 4096 -f ~/.ssh/fate_rsa
+    ```
+  </Step>
+
+  <Step title="Send public key">
+    Email your public key to: **fate-admin@ffmpeg.org**
+    ```bash
+    cat ~/.ssh/fate_rsa.pub
+    ```
+  </Step>
+
+  <Step title="Configure SSH client">
+    Add to `~/.ssh/config`:
+    ```
+    Host fate.ffmpeg.org
+        IdentityFile ~/.ssh/fate_rsa
+        User fate
+    ```
+  </Step>
+
+  <Step title="Verify server identity">
+    Manually connect once to accept the host key:
+    ```bash
+    ssh fate.ffmpeg.org
+    ```
+    
+    **Server fingerprints:**
+    - **RSA:** `d3:f1:83:97:a4:75:2b:a6:fb:d6:e8:aa:81:93:97:51`
+    - **ECDSA:** `76:9f:68:32:04:1e:d5:d4:ec:47:3f:dc:fc:18:17:86`
+  </Step>
+</Steps>
+
+<Note>
+  If you have connection issues, try `ssh -vvv fate.ffmpeg.org` for detailed debugging output.
+</Note>
+
+### Automation
+
+Once everything works, automate the process:
+
+```bash
+# Add to crontab for daily runs
+0 2 * * * /path/to/ffmpeg/tests/fate.sh /path/to/fate_config.sh
+```
+
+## Adding New Tests
+
+### When to Add Tests
+
+<Warning>
+  **All new modules should be covered by tests:**
+  - Demuxers and muxers
+  - Decoders and encoders
+  - Filters
+  - Bitstream filters
+  - Parsers
+  
+  If testing isn't possible, include an explanation in your patch submission.
+</Warning>
+
+### Test Sample Requirements
+
+When adding files to fate-suite:
+
+1. **Minimize file size** - Keep samples as small as possible while still testing the feature adequately
+2. **Upload before commit** - Samples should be uploaded ideally **24 hours before** pushing code
+3. **Never remove/replace** - Don't overwrite or remove existing samples (breaks older checkouts)
+4. **Request upload** - Email **samples-request@ffmpeg.org** for sample uploads
+
+### Uploading Samples (For Developers)
+
+<Note>
+  This section is for developers with FATE suite server access.
+</Note>
+
+```bash
+# Update your local samples
+rsync -vauL --chmod=Dg+s,Duo+x,ug+rw,o+r,o-w,+X \
+  fate-suite.ffmpeg.org:/home/samples/fate-suite/ ~/fate-suite
+
+# Dry run - check what would be uploaded  
+rsync -vanL --no-g --chmod=Dg+s,Duo+x,ug+rw,o+r,o-w,+X \
+  ~/fate-suite/ fate-suite.ffmpeg.org:/home/samples/fate-suite
+
+# Upload the files
+rsync -vaL --no-g --chmod=Dg+s,Duo+x,ug+rw,o+r,o-w,+X \
+  ~/fate-suite/ fate-suite.ffmpeg.org:/home/samples/fate-suite
+```
+
+## Test Coverage Analysis
+
+### Using gcov/lcov
+
+Visualize test coverage with these tools:
+
+<Steps>
+  <Step title="Configure with instrumentation">
+    ```bash
+    ./configure --toolchain=gcov
+    ```
+  </Step>
+
+  <Step title="Run tests">
+    ```bash
+    # Run full FATE or specific tests
+    make fate
+    
+    # Or run manual tests
+    ./ffmpeg -i input.mp4 output.mkv
+    ```
+  </Step>
+
+  <Step title="Generate coverage report">
+    ```bash
+    make lcov
+    ```
+  </Step>
+
+  <Step title="View results">
+    ```bash
+    # Open in browser
+    firefox lcov/index.html
+    ```
+  </Step>
+</Steps>
+
+**Reset coverage data:**
+
+```bash
+make lcov-reset
+# Run new tests
+make fate
+# Generate new report  
+make lcov
+```
+
+### Using Valgrind
+
+Detect memory issues during testing:
+
+<Tabs>
+  <Tab title="Memcheck">
+    ```bash
+    ./configure --toolchain=valgrind-memcheck
+    make fate
+    ```
+    Detects memory leaks, invalid accesses, and other memory errors.
+  </Tab>
+  
+  <Tab title="Massif">
+    ```bash
+    ./configure --toolchain=valgrind-massif
+    make fate
+    ```
+    Profiles heap memory usage.
+  </Tab>
+  
+  <Tab title="Custom Options">
+    ```bash
+    ./configure --target-exec='valgrind --leak-check=full --show-leak-kinds=all'
+    make fate
+    ```
+    Fine-grained control over valgrind options.
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+### Common Issues
+
+<AccordionGroup>
+  <Accordion title="Sample download fails">
+    **Problem:** `make fate-rsync` fails or is very slow
+    
+    **Solutions:**
+    - Check internet connection
+    - Try alternative mirror if available
+    - Download samples manually and extract to configured path
+  </Accordion>
+
+  <Accordion title="Tests fail after code changes">
+    **Problem:** FATE tests fail after your modifications
+    
+    **Steps:**
+    1. Check if failures are expected (new feature changing output)
+    2. Run specific failing test with `V=2` for details:
+       ```bash
+       make fate-testname V=2
+       ```
+    3. Check diff between expected and actual output
+    4. If output is correct, update reference files with `GEN=1`
+  </Accordion>
+
+  <Accordion title="Path issues on Windows">
+    **Problem:** Samples path not recognized
+    
+    **Solution:** Use paths relative to FFmpeg source directory, not absolute paths.
+    ```bash
+    make fate SAMPLES=../fate-suite
+    ```
+  </Accordion>
+
+  <Accordion title="Random test failures">
+    **Problem:** Tests pass sometimes, fail other times
+    
+    **Diagnosis:**
+    ```bash
+    # Test with random thread counts to expose race conditions
+    make fate THREADS=random
+    ```
+    
+    Likely indicates thread-safety issues in your code.
+  </Accordion>
+</AccordionGroup>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Before Submitting Patches" icon="check">
+    Always run `make fate` and ensure all tests pass
+  </Card>
+  <Card title="Test New Features" icon="flask">
+    Add FATE tests for all new decoders, encoders, filters, etc.
+  </Card>
+  <Card title="Use Coverage Tools" icon="chart-line">
+    Check that your code is adequately tested with lcov
+  </Card>
+  <Card title="Check Memory Safety" icon="shield">
+    Test with valgrind or Address Sanitizer before submitting
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Contributing Guide" icon="code-pull-request" href="/development/contributing">
+    Learn how to submit your patches
+  </Card>
+  <Card title="Code Style" icon="paintbrush" href="/development/code-style">
+    Follow FFmpeg coding standards
+  </Card>
+  <Card title="Building from Source" icon="hammer" href="/development/building-from-source">
+    Set up your development environment
+  </Card>
+  <Card title="FATE Server" icon="server" href="http://fate.ffmpeg.org/">
+    View public test results
+  </Card>
+</CardGroup>

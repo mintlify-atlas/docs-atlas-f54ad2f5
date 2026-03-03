@@ -1,0 +1,555 @@
+---
+title: Protocol Support
+description: Network and file protocols supported by FFmpeg
+---
+
+## Overview
+
+FFmpeg protocols enable access to various input and output resources, from local files to network streams. Protocols are configured elements that handle resource-specific I/O operations.
+
+## Configuration
+
+List available protocols:
+
+```bash
+ffmpeg -protocols
+```
+
+Configure protocol whitelist:
+
+```bash
+ffmpeg -protocol_whitelist "file,http,https,tcp,tls" -i input output
+```
+
+## Global Protocol Options
+
+### rw_timeout
+
+Maximum time to wait for network read/write operations (microseconds).
+
+```bash
+ffmpeg -rw_timeout 5000000 -i http://example.com/stream.m3u8 output.mp4
+```
+
+## Network Protocols
+
+### HTTP/HTTPS
+
+Hyper Text Transfer Protocol for web-based streaming.
+
+**URL Format:**
+```
+http://example.com/video.mp4
+https://example.com/video.mp4
+```
+
+**Options:**
+
+- **seekable** (`-1`/`0`/`1`): Control seekability
+  - `-1`: Autodetect (default)
+  - `0`: Not seekable
+  - `1`: Seekable
+
+- **chunked_post** (`0`/`1`): Use chunked Transfer-Encoding (default: `1`)
+
+- **http_proxy**: Set HTTP proxy
+  ```bash
+  ffmpeg -http_proxy http://proxy.example.com:8080 -i http://example.com/video.mp4 output.mp4
+  ```
+
+- **headers**: Custom HTTP headers
+  ```bash
+  ffmpeg -headers "Authorization: Bearer token\r\nX-Custom: value" -i http://example.com/video.mp4 output.mp4
+  ```
+
+- **user_agent**: Override User-Agent header
+  ```bash
+  ffmpeg -user_agent "MyPlayer/1.0" -i http://example.com/video.mp4 output.mp4
+  ```
+
+- **referer**: Set Referer header
+
+- **multiple_requests** (`0`/`1`): Use persistent connections (default: `0`)
+
+- **cookies**: Set cookies for requests
+
+- **icy** (`0`/`1`): Request SHOUTcast metadata (default: `1`)
+
+**Example:**
+```bash
+ffmpeg -i "http://example.com/stream.m3u8" -c copy output.mp4
+```
+
+### RTMP/RTMPS
+
+Real-Time Messaging Protocol for Adobe Flash streaming.
+
+**URL Format:**
+```
+rtmp://server[:port]/app/playpath
+rtmps://server[:port]/app/playpath
+```
+
+**Options:**
+- **rtmp_app**: Application name
+- **rtmp_playpath**: Stream playpath
+- **rtmp_tcurl**: Target TC URL
+- **rtmp_flashver**: Flash version string
+- **rtmp_live**: Stream type (`live`, `recorded`, `any`)
+
+**Example:**
+```bash
+# Streaming to RTMP server
+ffmpeg -re -i input.mp4 -c copy -f flv rtmp://server/live/stream
+
+# Recording from RTMP
+ffmpeg -i rtmp://server/live/stream -c copy output.mp4
+```
+
+### RTSP
+
+Real Time Streaming Protocol for IP camera and streaming server access.
+
+**URL Format:**
+```
+rtsp://server[:port]/path
+```
+
+**Options:**
+- **rtsp_transport**: Transport protocol
+  - `udp`: UDP (default)
+  - `tcp`: TCP
+  - `http`: HTTP tunneling
+
+- **rtsp_flags**: RTSP flags
+  - `filter_src`: Only receive packets from negotiated source
+  - `listen`: Act as server
+
+- **timeout**: Socket I/O timeout (microseconds)
+
+**Example:**
+```bash
+# Capture from IP camera
+ffmpeg -rtsp_transport tcp -i rtsp://192.168.1.100:554/stream -c copy output.mp4
+
+# RTSP server mode
+ffmpeg -re -i input.mp4 -f rtsp -rtsp_flags listen rtsp://0.0.0.0:8554/live
+```
+
+### RTP
+
+Real-time Transport Protocol for audio/video streaming.
+
+**URL Format:**
+```
+rtp://hostname[:port]
+```
+
+**Options:**
+- **ttl**: Time-to-live for multicast
+- **buffer_size**: Socket buffer size
+- **pkt_size**: Packet size
+
+**Example:**
+```bash
+# Send RTP stream
+ffmpeg -re -i input.mp4 -c copy -f rtp rtp://239.255.0.1:5004
+
+# Receive RTP stream (with SDP file)
+ffmpeg -protocol_whitelist file,rtp,udp -i stream.sdp output.mp4
+```
+
+### UDP
+
+User Datagram Protocol for low-latency streaming.
+
+**URL Format:**
+```
+udp://hostname:port
+```
+
+**Options:**
+- **buffer_size**: Socket buffer size
+- **localport**: Local port for receiving
+- **pkt_size**: Packet size
+- **reuse**: Allow socket reuse
+- **ttl**: Time-to-live for multicast
+
+**Example:**
+```bash
+# Send UDP stream
+ffmpeg -re -i input.mp4 -c copy -f mpegts udp://192.168.1.100:1234
+
+# Receive UDP stream
+ffmpeg -i udp://0.0.0.0:1234 -c copy output.mp4
+```
+
+### TCP
+
+Transmission Control Protocol for reliable streaming.
+
+**URL Format:**
+```
+tcp://hostname:port
+```
+
+**Options:**
+- **listen** (`0`/`1`): Listen mode (act as server)
+- **timeout**: Connection timeout (microseconds)
+
+**Example:**
+```bash
+# TCP server
+ffmpeg -re -i input.mp4 -c copy -f mpegts tcp://0.0.0.0:1234?listen=1
+
+# TCP client
+ffmpeg -i tcp://192.168.1.100:1234 -c copy output.mp4
+```
+
+### SRT
+
+Secure Reliable Transport protocol (requires `-enable-libsrt`).
+
+**URL Format:**
+```
+srt://hostname:port?options
+```
+
+**Options:**
+- **mode**: Connection mode (`caller`, `listener`, `rendezvous`)
+- **latency**: Latency in milliseconds
+- **passphrase**: Encryption passphrase
+
+**Example:**
+```bash
+# SRT listener
+ffmpeg -re -i input.mp4 -c copy -f mpegts "srt://0.0.0.0:9000?mode=listener"
+
+# SRT caller
+ffmpeg -i "srt://server:9000?mode=caller" -c copy output.mp4
+```
+
+## File Protocols
+
+### file
+
+Local filesystem access.
+
+**URL Format:**
+```
+file:filename
+filename  # Protocol prefix optional
+```
+
+**Options:**
+- **truncate** (`0`/`1`): Truncate existing files on write (default: `1`)
+- **blocksize**: I/O block size
+- **follow** (`0`/`1`): Retry reading at EOF for growing files
+- **seekable** (`-1`/`0`/`1`): Advertise seekability
+
+**Example:**
+```bash
+ffmpeg -i file:input.mp4 output.mp4
+ffmpeg -i input.mp4 output.mp4  # Same result
+```
+
+### pipe
+
+Standard input/output piping.
+
+**URL Format:**
+```
+pipe:[number]
+pipe:0  # stdin
+pipe:1  # stdout
+pipe:   # defaults to stdin for input, stdout for output
+```
+
+**Example:**
+```bash
+# Pipe input
+cat input.mp4 | ffmpeg -i pipe:0 -c copy output.mkv
+
+# Pipe output
+ffmpeg -i input.mp4 -c copy -f matroska pipe:1 | player -
+
+# Chain commands
+ffmpeg -i input.mp4 -f rawvideo pipe:1 | ffmpeg -f rawvideo -i pipe:0 output.mp4
+```
+
+### fd
+
+File descriptor access.
+
+**URL Format:**
+```
+fd: -fd file_descriptor
+```
+
+**Options:**
+- **fd**: File descriptor number
+- **blocksize**: I/O block size
+
+### concat
+
+Physical concatenation of multiple resources.
+
+**URL Format:**
+```
+concat:URL1|URL2|...|URLN
+```
+
+**Example:**
+```bash
+ffmpeg -i "concat:split1.mpeg|split2.mpeg|split3.mpeg" -c copy output.mpeg
+```
+
+### concatf
+
+Concatenation using file list.
+
+**URL Format:**
+```
+concatf:URL
+```
+
+**Example:**
+```bash
+# Create file list
+echo "split1.mpeg" > list.txt
+echo "split2.mpeg" >> list.txt
+echo "split3.mpeg" >> list.txt
+
+# Concatenate
+ffmpeg -i concatf:list.txt -c copy output.mpeg
+```
+
+## Specialized Protocols
+
+### data
+
+Data embedded in URI (base64 encoded).
+
+**Example:**
+```bash
+ffmpeg -i "data:image/gif;base64,R0lGODdhCAAI..." output.png
+```
+
+### crypto
+
+AES-encrypted stream reading.
+
+**URL Format:**
+```
+crypto:URL
+crypto+URL
+```
+
+**Options:**
+- **key**: AES decryption key (hex)
+- **iv**: Initialization vector (hex)
+
+**Example:**
+```bash
+ffmpeg -decryption_key HEXKEY -i crypto:encrypted.mp4 output.mp4
+```
+
+### cache
+
+Caching wrapper for input streams (adds seeking to live streams).
+
+**URL Format:**
+```
+cache:URL
+```
+
+**Options:**
+- **read_ahead_limit**: Bytes to read ahead when seeking not supported
+
+**Example:**
+```bash
+ffmpeg -i cache:http://example.com/live.m3u8 output.mp4
+```
+
+### async
+
+Asynchronous data filling (background I/O thread).
+
+**URL Format:**
+```
+async:URL
+```
+
+**Example:**
+```bash
+ffmpeg -i async:http://example.com/video.mp4 output.mp4
+```
+
+### subfile
+
+Extract segment from file.
+
+**Options:**
+- **start**: Start position (bytes)
+- **end**: End position (bytes)
+
+**Example:**
+```bash
+ffmpeg -i "subfile,,start,1000,end,5000,,file.mp4" output.mp4
+```
+
+## Media Server Protocols
+
+### HLS (HTTP Live Streaming)
+
+Apple's adaptive streaming protocol.
+
+**URL Format:**
+```
+http://example.com/playlist.m3u8
+```
+
+**Options:**
+- **live_start_index**: Segment index to start live playback
+- **allowed_extensions**: Allowed file extensions
+- **max_reload**: Max playlist reload attempts
+
+**Example:**
+```bash
+ffmpeg -i "http://example.com/stream.m3u8" -c copy output.mp4
+```
+
+### MPEG-DASH
+
+Dynamic Adaptive Streaming over HTTP.
+
+**Example:**
+```bash
+ffmpeg -i "http://example.com/manifest.mpd" -c copy output.mp4
+```
+
+### MMS/MMSH/MMST
+
+Microsoft Media Server protocols.
+
+**URL Format:**
+```
+mms://server/path
+mmsh://server/path  # HTTP tunneling
+mmst://server/path  # TCP
+```
+
+## Device Protocols
+
+### BluRay
+
+Read BluRay disc playlists (requires `libbluray`).
+
+**URL Format:**
+```
+bluray:/mnt/bluray
+```
+
+**Options:**
+- **angle**: BluRay angle
+- **chapter**: Start chapter
+- **playlist**: Specific playlist to read
+
+**Example:**
+```bash
+# Read longest playlist
+ffmpeg -i bluray:/mnt/bluray -c copy output.mkv
+
+# Specific playlist and angle
+ffmpeg -playlist 4 -angle 2 -chapter 2 -i bluray:/mnt/bluray output.mkv
+```
+
+### AMQP
+
+Advanced Message Queueing Protocol (requires `librabbitmq`).
+
+**URL Format:**
+```
+amqp://[user:password@]hostname[:port][/vhost]
+```
+
+**Options:**
+- **exchange**: Exchange to use (default: `amq.direct`)
+- **routing_key**: Routing key (default: `amqp`)
+- **pkt_size**: Packet size (default: 131072)
+
+**Example:**
+```bash
+# Publish to broker
+ffmpeg -re -i input.mp4 -f mpegts amqp://localhost
+
+# Subscribe from broker
+ffplay amqp://localhost
+```
+
+## Protocol Chaining
+
+Protocols can be chained for advanced use cases:
+
+```bash
+# Cache HTTP stream
+ffmpeg -i cache:http://example.com/stream.m3u8 output.mp4
+
+# Async cached HTTP
+ffmpeg -i async:cache:http://example.com/video.mp4 output.mp4
+
+# Decrypt and cache
+ffmpeg -i cache:crypto:encrypted.mp4 output.mp4
+```
+
+## Security Considerations
+
+### Protocol Whitelist
+
+Restrict allowed protocols for security:
+
+```bash
+ffmpeg -protocol_whitelist "file,http,https,tcp,tls" -i input output
+```
+
+### Nested Protocols
+
+By default, nested protocols are restricted. Configure explicitly:
+
+```bash
+ffmpeg -protocol_whitelist "file,http,tcp,tls,crypto" -i crypto:http://example.com/stream output
+```
+
+## Performance Tuning
+
+### Buffer Sizes
+
+```bash
+# Increase UDP buffer
+ffmpeg -buffer_size 65536 -i udp://0.0.0.0:1234 output.mp4
+
+# Adjust file I/O block size
+ffmpeg -blocksize 1M -i file:input.mp4 output.mp4
+```
+
+### Timeout Configuration
+
+```bash
+# Set network timeout (5 seconds)
+ffmpeg -rw_timeout 5000000 -i http://example.com/stream.m3u8 output.mp4
+```
+
+### Connection Reuse
+
+```bash
+# Enable persistent HTTP connections
+ffmpeg -multiple_requests 1 -i http://example.com/video.mp4 output.mp4
+```
+
+## Source Code Location
+
+Protocol implementations: `libavformat/`
+
+Key files:
+- `/home/daytona/workspace/source/libavformat/*proto*.c` - Protocol implementations
+- `/home/daytona/workspace/source/doc/protocols.texi` - Official documentation

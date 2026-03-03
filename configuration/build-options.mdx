@@ -1,0 +1,407 @@
+---
+title: Build Configuration Options
+description: Configure FFmpeg build with custom options, features, and licensing
+---
+
+FFmpeg's build system provides extensive configuration options through the `configure` script. This allows you to customize which features, codecs, and libraries are included in your build.
+
+## Basic Usage
+
+```bash
+./configure [options]
+make
+make install
+```
+
+## Standard Installation Options
+
+Control where FFmpeg components are installed:
+
+```bash
+./configure \
+  --prefix=/usr/local \
+  --bindir=/usr/local/bin \
+  --libdir=/usr/local/lib \
+  --incdir=/usr/local/include \
+  --mandir=/usr/local/share/man
+```
+
+<Accordion title="Installation Path Options">
+  - `--prefix=PREFIX` - Install in PREFIX (default: `/usr/local`)
+  - `--bindir=DIR` - Install binaries in DIR (default: `PREFIX/bin`)
+  - `--datadir=DIR` - Install data files in DIR (default: `PREFIX/share/ffmpeg`)
+  - `--docdir=DIR` - Install documentation in DIR (default: `PREFIX/share/doc/ffmpeg`)
+  - `--libdir=DIR` - Install libraries in DIR (default: `PREFIX/lib`)
+  - `--shlibdir=DIR` - Install shared libraries in DIR (default: `LIBDIR`)
+  - `--incdir=DIR` - Install headers in DIR (default: `PREFIX/include`)
+  - `--mandir=DIR` - Install man pages in DIR (default: `PREFIX/share/man`)
+</Accordion>
+
+## Licensing Options
+
+<Warning>
+Licensing options affect redistribution rights. Choose carefully based on your use case.
+</Warning>
+
+FFmpeg can be built under different licenses:
+
+### GPL (General Public License)
+
+```bash
+./configure --enable-gpl
+```
+
+Enables GPL code, making the resulting binaries GPL-licensed. Required for:
+- x264 encoder
+- x265 encoder
+- xvid encoder
+- Certain filters
+
+### LGPL (Lesser General Public License)
+
+```bash
+./configure  # Default without --enable-gpl
+```
+
+Default build is LGPL. More permissive for proprietary applications.
+
+### GPL Version 3
+
+```bash
+./configure --enable-gpl --enable-version3
+```
+
+Upgrades to (L)GPL version 3. Required for some libraries.
+
+### Nonfree
+
+```bash
+./configure --enable-nonfree
+```
+
+<Warning>
+Builds with `--enable-nonfree` cannot be redistributed. Only use for personal or internal use.
+</Warning>
+
+Required for:
+- libfdk-aac (high-quality AAC encoder)
+- OpenSSL in some configurations
+
+## Library Build Configuration
+
+```bash
+# Build shared libraries (recommended for development)
+./configure --enable-shared
+
+# Build static libraries (default)
+./configure --disable-static
+
+# Build both
+./configure --enable-shared --disable-static
+```
+
+<Note>
+Shared libraries reduce binary size but require runtime library loading. Static libraries create larger binaries but are self-contained.
+</Note>
+
+## Component Options
+
+Enable or disable major FFmpeg components:
+
+<Accordion title="Core Components">
+  ```bash
+  # Disable specific components
+  ./configure \
+    --disable-avdevice \
+    --disable-avfilter \
+    --disable-swscale \
+    --disable-swresample
+  
+  # Disable programs
+  ./configure \
+    --disable-ffmpeg \
+    --disable-ffplay \
+    --disable-ffprobe
+  
+  # Minimal build (libraries only)
+  ./configure \
+    --disable-programs \
+    --disable-doc
+  ```
+</Accordion>
+
+### Disable All, Enable Specific
+
+```bash
+# Start with nothing, add only what you need
+./configure \
+  --disable-everything \
+  --enable-decoder=h264 \
+  --enable-decoder=aac \
+  --enable-encoder=libx264 \
+  --enable-encoder=aac \
+  --enable-demuxer=mov \
+  --enable-muxer=mp4 \
+  --enable-protocol=file
+```
+
+## External Libraries
+
+<Accordion title="Common External Libraries">
+  ```bash
+  ./configure \
+    --enable-gpl \
+    --enable-libx264 \
+    --enable-libx265 \
+    --enable-libvpx \
+    --enable-libopus \
+    --enable-libvorbis \
+    --enable-libass \
+    --enable-libfreetype \
+    --enable-libfontconfig
+  ```
+</Accordion>
+
+### Video Codecs
+
+```bash
+# H.264 encoding
+./configure --enable-gpl --enable-libx264
+
+# H.265/HEVC encoding
+./configure --enable-gpl --enable-libx265
+
+# VP8/VP9 encoding
+./configure --enable-libvpx
+
+# AV1 encoding
+./configure --enable-libaom
+
+# AV1 decoding (faster)
+./configure --enable-libdav1d
+```
+
+### Audio Codecs
+
+```bash
+# Opus codec
+./configure --enable-libopus
+
+# Vorbis codec
+./configure --enable-libvorbis
+
+# MP3 encoding
+./configure --enable-libmp3lame
+
+# High-quality AAC (nonfree)
+./configure --enable-nonfree --enable-libfdk-aac
+```
+
+### Filters and Processing
+
+```bash
+# Subtitle rendering
+./configure --enable-libass
+
+# Text rendering
+./configure --enable-libfreetype --enable-libfontconfig
+
+# Video stabilization
+./configure --enable-libvidstab
+
+# OpenCV filters
+./configure --enable-libopencv
+```
+
+## Hardware Acceleration
+
+<Accordion title="Hardware Acceleration Options">
+  ```bash
+  # NVIDIA (CUDA/NVENC)
+  ./configure --enable-cuda-nvcc --enable-nvenc --enable-nvdec
+  
+  # Intel (Quick Sync Video)
+  ./configure --enable-libmfx  # or --enable-libvpl
+  
+  # AMD (AMF)
+  ./configure --enable-amf
+  
+  # VAAPI (Linux)
+  ./configure --enable-vaapi
+  
+  # VideoToolbox (macOS)
+  ./configure --enable-videotoolbox
+  
+  # Vulkan
+  ./configure --enable-vulkan
+  ```
+</Accordion>
+
+## Optimization Options
+
+```bash
+# Optimize for size
+./configure --enable-small
+
+# Disable runtime CPU detection (smaller binary)
+./configure --disable-runtime-cpudetect
+
+# Enable link-time optimization
+./configure --enable-lto
+
+# Position-independent code (for shared libraries)
+./configure --enable-pic
+```
+
+### Architecture-Specific Optimizations
+
+```bash
+# Disable specific SIMD optimizations
+./configure \
+  --disable-sse \
+  --disable-avx \
+  --disable-neon
+
+# Set minimum CPU requirements
+./configure --cpu=native
+```
+
+## Development Options
+
+<Accordion title="Developer Build Options">
+  ```bash
+  # Debug build
+  ./configure \
+    --enable-debug \
+    --disable-optimizations \
+    --disable-stripping
+  
+  # Extra warnings
+  ./configure --enable-extra-warnings
+  
+  # Memory debugging
+  ./configure --enable-memory-poisoning
+  
+  # Valgrind testing
+  ./configure --valgrind=valgrind
+  ```
+</Accordion>
+
+## Cross-Compilation
+
+```bash
+# Cross-compile for Android
+./configure \
+  --enable-cross-compile \
+  --cross-prefix=aarch64-linux-android- \
+  --arch=aarch64 \
+  --target-os=android \
+  --sysroot=/path/to/ndk/sysroot
+
+# Cross-compile for Windows from Linux
+./configure \
+  --enable-cross-compile \
+  --cross-prefix=x86_64-w64-mingw32- \
+  --arch=x86_64 \
+  --target-os=mingw32
+```
+
+## Toolchain Options
+
+```bash
+./configure \
+  --cc=clang \
+  --cxx=clang++ \
+  --ar=llvm-ar \
+  --ranlib=llvm-ranlib \
+  --extra-cflags="-O3" \
+  --extra-ldflags="-L/custom/lib"
+```
+
+## Common Build Configurations
+
+### Full-Featured Build
+
+```bash
+./configure \
+  --enable-gpl \
+  --enable-version3 \
+  --enable-nonfree \
+  --enable-shared \
+  --enable-libx264 \
+  --enable-libx265 \
+  --enable-libvpx \
+  --enable-libopus \
+  --enable-libvorbis \
+  --enable-libmp3lame \
+  --enable-libfdk-aac \
+  --enable-libass \
+  --enable-libfreetype
+```
+
+### Minimal Build
+
+```bash
+./configure \
+  --disable-static \
+  --enable-shared \
+  --disable-doc \
+  --disable-programs \
+  --disable-avdevice \
+  --disable-postproc \
+  --disable-avfilter \
+  --enable-small
+```
+
+### Media Server Build
+
+```bash
+./configure \
+  --enable-gpl \
+  --enable-shared \
+  --disable-static \
+  --disable-ffplay \
+  --enable-libx264 \
+  --enable-libx265 \
+  --enable-libvpx \
+  --enable-libopus \
+  --enable-libmp3lame \
+  --enable-protocol=http \
+  --enable-protocol=https \
+  --enable-openssl
+```
+
+## Checking Available Options
+
+```bash
+# List all decoders
+./configure --list-decoders
+
+# List all encoders
+./configure --list-encoders
+
+# List all filters
+./configure --list-filters
+
+# List all protocols
+./configure --list-protocols
+
+# View help
+./configure --help
+```
+
+## Verifying Build Configuration
+
+After running configure, check the build configuration:
+
+```bash
+# View configuration summary
+cat ffbuild/config.log
+
+# Check enabled components
+grep "^CONFIG_" ffbuild/config.mak | grep "=yes"
+```
+
+<Note>
+The configure script auto-detects many system libraries. Use `--disable-autodetect` to disable automatic detection and explicitly enable only what you need.
+</Note>

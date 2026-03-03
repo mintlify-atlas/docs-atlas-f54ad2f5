@@ -1,0 +1,384 @@
+---
+title: 'ffmpeg'
+description: 'Universal media converter command-line tool'
+---
+
+## Overview
+
+`ffmpeg` is a powerful command-line tool for converting, processing, and streaming multimedia content. It serves as the main workhorse of the FFmpeg project, capable of transcoding between virtually any audio and video format.
+
+<Note>
+ffmpeg is described as a "Universal media converter" and can handle complex filtering, format conversion, and stream manipulation tasks.
+</Note>
+
+## Basic Syntax
+
+```bash
+ffmpeg [global_options] {[input_file_options] -i input_url} ... {[output_file_options] output_url} ...
+```
+
+## Common Global Options
+
+<ParamField path="-y" type="boolean">
+  Overwrite output files without asking
+</ParamField>
+
+<ParamField path="-n" type="boolean">
+  Never overwrite output files
+</ParamField>
+
+<ParamField path="-f" type="string">
+  Force container format (auto-detected otherwise)
+  
+  **Example:** `-f mp4`
+</ParamField>
+
+<ParamField path="-c" type="string">
+  Select encoder/decoder. Use `copy` to copy stream without reencoding
+  
+  **Variants:**
+  - `-c:v` - Video codec
+  - `-c:a` - Audio codec
+  - `-c:s` - Subtitle codec
+  - `-c:d` - Data codec
+</ParamField>
+
+<ParamField path="-codec" type="string">
+  Alias for `-c` option
+</ParamField>
+
+## Input/Output Options
+
+### Time-Related Options
+
+<ParamField path="-t" type="duration">
+  Stop transcoding after specified duration
+  
+  **Example:** `-t 30` (30 seconds), `-t 00:05:00` (5 minutes)
+</ParamField>
+
+<ParamField path="-to" type="time">
+  Stop transcoding at specified time
+  
+  **Example:** `-to 00:10:00`
+</ParamField>
+
+<ParamField path="-ss" type="time">
+  Start transcoding at specified time (seek)
+  
+  **Example:** `-ss 00:01:30`
+</ParamField>
+
+<ParamField path="-sseof" type="time">
+  Set start time offset relative to end of file
+</ParamField>
+
+### Stream Mapping
+
+<ParamField path="-map" type="string">
+  Set input stream mapping
+  
+  **Format:** `[-]input_file_id[:stream_specifier][?]`
+  
+  **Examples:**
+  - `-map 0` - Map all streams from first input
+  - `-map 0:v:0` - Map first video stream from first input
+  - `-map 0:a` - Map all audio streams from first input
+  - `-map -0:a:1` - Exclude second audio stream
+</ParamField>
+
+<ParamField path="-map_metadata" type="string">
+  Set metadata information of output file from input file
+  
+  **Format:** `outfile[,metadata]:infile[,metadata]`
+</ParamField>
+
+<ParamField path="-map_chapters" type="integer">
+  Set chapters mapping from specific input file
+</ParamField>
+
+## Video Options
+
+<ParamField path="-r" type="string">
+  Override input framerate or convert to given output framerate
+  
+  **Example:** `-r 30` (30 fps), `-r 24000/1001` (23.976 fps)
+</ParamField>
+
+<ParamField path="-s" type="string">
+  Set frame size (WxH or abbreviation)
+  
+  **Examples:** `-s 1920x1080`, `-s hd720`
+</ParamField>
+
+<ParamField path="-aspect" type="string">
+  Set aspect ratio
+  
+  **Examples:** `-aspect 16:9`, `-aspect 1.7777`
+</ParamField>
+
+<ParamField path="-pix_fmt" type="string">
+  Set pixel format
+  
+  **Example:** `-pix_fmt yuv420p`
+</ParamField>
+
+<ParamField path="-vn" type="boolean">
+  Disable video recording
+</ParamField>
+
+<ParamField path="-vcodec" type="string">
+  Alias for `-c:v` (select video codec)
+  
+  **Examples:** `-vcodec libx264`, `-vcodec copy`
+</ParamField>
+
+<ParamField path="-vf" type="string">
+  Apply video filters
+  
+  **Example:** `-vf "scale=1280:720,fps=30"`
+</ParamField>
+
+<ParamField path="-b:v" type="string">
+  Set video bitrate
+  
+  **Example:** `-b:v 2M` (2 Mbps)
+</ParamField>
+
+<ParamField path="-q:v" type="number">
+  Use fixed quality scale for video (VBR)
+  
+  **Range:** 0-31 (lower is better quality)
+</ParamField>
+
+## Audio Options
+
+<ParamField path="-an" type="boolean">
+  Disable audio recording
+</ParamField>
+
+<ParamField path="-acodec" type="string">
+  Alias for `-c:a` (select audio codec)
+  
+  **Examples:** `-acodec aac`, `-acodec libmp3lame`
+</ParamField>
+
+<ParamField path="-af" type="string">
+  Apply audio filters
+  
+  **Example:** `-af "volume=0.5,aresample=48000"`
+</ParamField>
+
+<ParamField path="-ar" type="integer">
+  Set audio sampling rate
+  
+  **Example:** `-ar 48000` (48 kHz)
+</ParamField>
+
+<ParamField path="-ac" type="integer">
+  Set number of audio channels
+  
+  **Example:** `-ac 2` (stereo)
+</ParamField>
+
+<ParamField path="-b:a" type="string">
+  Set audio bitrate
+  
+  **Example:** `-b:a 192k` (192 kbps)
+</ParamField>
+
+<ParamField path="-q:a" type="number">
+  Use fixed quality scale for audio (VBR)
+</ParamField>
+
+## Advanced Options
+
+### Filter Graphs
+
+<ParamField path="-filter_complex" type="string">
+  Create a complex filtergraph
+  
+  **Example:**
+  ```bash
+  -filter_complex "[0:v]scale=1280:720[v1];[1:v]scale=1280:720[v2];[v1][v2]overlay"
+  ```
+</ParamField>
+
+<ParamField path="-lavfi" type="string">
+  Alias for `-filter_complex`
+</ParamField>
+
+### Hardware Acceleration
+
+<ParamField path="-hwaccel" type="string">
+  Use hardware acceleration
+  
+  **Examples:** `cuda`, `qsv`, `vaapi`, `videotoolbox`
+</ParamField>
+
+<ParamField path="-hwaccel_device" type="string">
+  Select hardware device for acceleration
+</ParamField>
+
+### Stream Specifiers
+
+Stream specifiers allow you to precisely target specific streams:
+
+- `v` or `v:0` - First video stream
+- `a` or `a:0` - First audio stream  
+- `s` or `s:0` - First subtitle stream
+- `0:v:1` - Second video stream from first input
+- `0:a:0` - First audio stream from first input
+
+## Real-World Examples
+
+### Basic Format Conversion
+
+<CodeGroup>
+```bash Convert MP4 to MKV
+ffmpeg -i input.mp4 -c copy output.mkv
+```
+
+```bash Convert AVI to MP4
+ffmpeg -i input.avi -c:v libx264 -c:a aac output.mp4
+```
+</CodeGroup>
+
+### Extract Audio from Video
+
+```bash
+ffmpeg -i input.mp4 -vn -c:a copy audio.m4a
+```
+
+### Trim Video
+
+<CodeGroup>
+```bash From Start
+ffmpeg -i input.mp4 -ss 00:00:30 -t 00:00:10 -c copy output.mp4
+```
+
+```bash Specific Range
+ffmpeg -i input.mp4 -ss 00:01:00 -to 00:02:00 -c copy output.mp4
+```
+</CodeGroup>
+
+### Resize Video
+
+```bash
+ffmpeg -i input.mp4 -vf scale=1280:720 -c:a copy output.mp4
+```
+
+### Change Video Bitrate
+
+```bash
+ffmpeg -i input.mp4 -b:v 2M -c:a copy output.mp4
+```
+
+### Combine Audio and Video
+
+```bash
+ffmpeg -i video.mp4 -i audio.mp3 -c:v copy -c:a aac -map 0:v:0 -map 1:a:0 output.mp4
+```
+
+### Create Thumbnail
+
+```bash
+ffmpeg -i input.mp4 -ss 00:00:05 -vframes 1 thumbnail.jpg
+```
+
+### Convert to GIF
+
+```bash
+ffmpeg -i input.mp4 -vf "fps=10,scale=320:-1:flags=lanczos" -t 5 output.gif
+```
+
+### Add Watermark
+
+```bash
+ffmpeg -i input.mp4 -i watermark.png -filter_complex "overlay=10:10" output.mp4
+```
+
+### Concatenate Videos
+
+<Steps>
+  <Step title="Create file list">
+    Create a text file `list.txt`:
+    ```text
+    file 'video1.mp4'
+    file 'video2.mp4'
+    file 'video3.mp4'
+    ```
+  </Step>
+  
+  <Step title="Concatenate">
+    ```bash
+    ffmpeg -f concat -safe 0 -i list.txt -c copy output.mp4
+    ```
+  </Step>
+</Steps>
+
+### Stream Copy (Fast)
+
+```bash
+ffmpeg -i input.mkv -c copy -map 0 output.mp4
+```
+
+<Tip>
+Using `-c copy` performs a stream copy without re-encoding, which is much faster but may have format compatibility limitations.
+</Tip>
+
+## Performance Options
+
+<ParamField path="-threads" type="integer">
+  Set number of threads for encoding
+  
+  **Example:** `-threads 4`
+</ParamField>
+
+<ParamField path="-preset" type="string">
+  Set encoding preset (speed vs compression trade-off)
+  
+  **Values:** `ultrafast`, `superfast`, `veryfast`, `faster`, `fast`, `medium`, `slow`, `slower`, `veryslow`
+</ParamField>
+
+<ParamField path="-tune" type="string">
+  Tune encoder for specific content type
+  
+  **Examples:** `film`, `animation`, `grain`, `stillimage`
+</ParamField>
+
+## Debugging Options
+
+<ParamField path="-v" type="string">
+  Set logging level
+  
+  **Values:** `quiet`, `panic`, `fatal`, `error`, `warning`, `info`, `verbose`, `debug`, `trace`
+</ParamField>
+
+<ParamField path="-report" type="boolean">
+  Generate a report with detailed encoding information
+</ParamField>
+
+<ParamField path="-benchmark" type="boolean">
+  Add timings for benchmarking
+</ParamField>
+
+<ParamField path="-progress" type="string">
+  Write program-readable progress information to URL
+</ParamField>
+
+## Source Code Reference
+
+The main option parsing logic is implemented in:
+- `/home/daytona/workspace/source/fftools/ffmpeg_opt.c:1622` - Options array definition
+- `/home/daytona/workspace/source/fftools/ffmpeg_opt.c:1424` - Usage information
+
+<Info>
+For a complete list of options, run `ffmpeg -h full` or visit the official FFmpeg documentation.
+</Info>
+
+## See Also
+
+- [FFplay](/tools/ffplay) - Multimedia player
+- [FFprobe](/tools/ffprobe) - Media analysis tool
+- [Additional Tools](/tools/additional-tools) - Other utilities

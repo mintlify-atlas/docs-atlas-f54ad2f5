@@ -1,0 +1,233 @@
+---
+title: Building FFmpeg from Source
+description: Complete guide to building FFmpeg from source code with platform-specific instructions and dependencies
+---
+
+This guide walks you through building FFmpeg from source code. Building from source gives you complete control over enabled features and optimizations.
+
+## Quick Start
+
+The basic build process follows these steps:
+
+<Steps>
+  <Step title="Configure the build">
+    Run the configure script to set up the build configuration:
+    ```bash
+    ./configure
+    ```
+    
+    To see all available options:
+    ```bash
+    ./configure --help
+    ```
+  </Step>
+
+  <Step title="Compile FFmpeg">
+    Build FFmpeg using GNU Make (version 3.81 or later required):
+    ```bash
+    make
+    ```
+  </Step>
+
+  <Step title="Install binaries">
+    Install all built binaries and libraries:
+    ```bash
+    make install
+    ```
+  </Step>
+</Steps>
+
+## Prerequisites
+
+### Required Tools
+
+- **GNU Make** 3.81 or later
+- **C compiler** supporting ISO C11 (public headers must stay C99 compatible)
+- **Assembler** for platform-specific optimizations:
+  - NASM on x86
+  - GAS on ARM and RISC-V
+
+### Build Dependencies
+
+<Note>
+  Non-system dependencies (e.g. libx264, libvpx) are **disabled by default**.
+</Note>
+
+You must explicitly enable external libraries during configuration:
+
+```bash
+./configure --enable-libx264 --enable-libvpx
+```
+
+## Configuration Options
+
+### Out-of-Tree Builds
+
+You can build FFmpeg outside the source directory:
+
+```bash
+# From a different directory
+/path/to/ffmpeg/configure
+make
+```
+
+Use an absolute path when launching `configure` from outside the source tree.
+
+### Source Plugins
+
+If you want to include source plugins, merge them before running configure:
+
+```bash
+tools/merge-all-source-plugins
+./configure
+```
+
+## Platform-Specific Notes
+
+### Language Requirements
+
+**Main Language:**
+- FFmpeg is primarily programmed in **ISO C11**
+- Public headers must maintain **C99 compatibility**
+- Compiler-specific extensions may be used but code must still compile without them
+
+**Prohibited C99 Features:**
+<Warning>
+  Do not use these C99 features anywhere in the codebase:
+  - Variable-length arrays
+  - Complex numbers
+</Warning>
+
+**Other Languages:**
+May be used in special cases:
+- **Compiler intrinsics or inline assembly** - When code cannot be written in standard C and needs to be inlined
+- **Objective-C** - Required for macOS-specific interfaces
+
+### SIMD and DSP Optimization
+
+FFmpeg uses handwritten assembly for performance-critical code since compilers cannot generate efficient SIMD/DSP code from plain C.
+
+**Standard Approach:**
+1. Write a plain C version that works everywhere
+2. Write architecture-specific optimized versions
+3. Initialization code selects the best version at runtime
+4. Function is called through a function pointer
+
+**Assembly Syntax:**
+- **x86:** NASM
+- **ARM:** GAS
+- **RISC-V:** GAS
+
+**Testing Assembly:**
+All new assembly must include `checkasm` tests:
+
+```bash
+# Tests are located in
+tests/checkasm/
+```
+
+## For Package Maintainers
+
+<Warning>
+  **Recommended Build Strategy for Distributions**
+</Warning>
+
+To avoid circular dependencies, build FFmpeg twice:
+
+<Steps>
+  <Step title="First Build - Minimal Dependencies">
+    Build with minimal external dependencies:
+    ```bash
+    ./configure --disable-everything --enable-avutil --enable-avcodec
+    make
+    make install
+    ```
+    
+    This allows 3rd party packages to build against FFmpeg's core libraries.
+  </Step>
+
+  <Step title="Build 3rd Party Packages">
+    Build packages that depend on libavutil/libavfilter/libavcodec/libavformat.
+  </Step>
+
+  <Step title="Second Build - Full Dependencies">
+    Rebuild FFmpeg with all dependencies enabled:
+    ```bash
+    ./configure --enable-libx264 --enable-libvpx --enable-gpl
+    make
+    make install
+    ```
+  </Step>
+</Steps>
+
+This approach prevents circular dependencies during the build process.
+
+## Common Configuration Examples
+
+### Minimal Build
+
+```bash
+./configure --disable-everything --enable-decoder=h264
+make
+```
+
+### Full-Featured Build
+
+```bash
+./configure \
+  --enable-gpl \
+  --enable-version3 \
+  --enable-nonfree \
+  --enable-libx264 \
+  --enable-libx265 \
+  --enable-libvpx \
+  --enable-libopus
+make
+```
+
+### Development Build with Debugging
+
+```bash
+./configure \
+  --enable-debug=3 \
+  --disable-optimizations \
+  --disable-stripping
+make
+```
+
+## Troubleshooting
+
+### Configuration Issues
+
+If configure fails, check:
+- Required dependencies are installed
+- Compiler version is compatible
+- External library development packages are available
+
+### Build Failures
+
+For build errors:
+1. Ensure GNU Make 3.81 or later is installed
+2. Check that all required headers are available
+3. Verify disk space is sufficient
+
+### Runtime Issues
+
+If the built binary doesn't work:
+1. Check that all enabled libraries are properly linked
+2. Verify library paths are correctly set (`LD_LIBRARY_PATH` on Linux)
+3. Test with a minimal configuration first
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Contributing" icon="code-pull-request" href="/development/contributing">
+    Learn how to contribute your changes back to FFmpeg
+  </Card>
+  <Card title="Code Style" icon="paintbrush" href="/development/code-style">
+    Follow FFmpeg's coding standards and style guidelines
+  </Card>
+  <Card title="Testing" icon="flask" href="/development/testing">
+    Run FATE tests to verify your build
+  </Card>
+</CardGroup>

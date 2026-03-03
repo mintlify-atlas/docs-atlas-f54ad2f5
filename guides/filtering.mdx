@@ -1,0 +1,463 @@
+---
+title: 'Video Filtering Guide'
+description: 'Learn how to use FFmpeg filters to process and transform video'
+---
+
+# Video Filtering Guide
+
+FFmpeg's libavfilter library provides powerful video and audio filtering capabilities. Filters can modify, enhance, and transform media during processing.
+
+## Understanding Filters
+
+Filters are connected in chains and graphs. A **filterchain** is a linear sequence of filters, while a **filtergraph** contains multiple chains with complex routing.
+
+<Note>
+List all available filters: `ffmpeg -filters`
+</Note>
+
+## Basic Filter Syntax
+
+Filters are specified with the `-vf` (video filter) or `-af` (audio filter) options.
+
+```bash Single filter
+ffmpeg -i input.mp4 -vf scale=1280:720 output.mp4
+```
+
+```bash Filter chain (comma-separated)
+ffmpeg -i input.mp4 -vf "scale=1280:720,hflip" output.mp4
+```
+
+```bash Complex filtergraph (semicolon-separated chains)
+ffmpeg -i input.mp4 -vf "split[a][b];[a]hflip[c];[b][c]overlay" output.mp4
+```
+
+### Filter Syntax Rules
+
+- **Comma (`,`)**: Separates filters in a chain
+- **Semicolon (`;`)**: Separates filterchains
+- **Square brackets `[]`**: Define link labels for routing
+- **Colon (`:`)**: Separates filter parameters
+
+## Scale Filter
+
+Resize video to different resolutions.
+
+<CodeGroup>
+```bash Fixed resolution
+ffmpeg -i input.mp4 -vf scale=1920:1080 output.mp4
+```
+
+```bash Keep aspect ratio (width specified)
+ffmpeg -i input.mp4 -vf scale=1280:-2 output.mp4
+```
+
+```bash Keep aspect ratio (height specified)
+ffmpeg -i input.mp4 -vf scale=-2:720 output.mp4
+```
+
+```bash Scale to half size
+ffmpeg -i input.mp4 -vf scale=iw/2:ih/2 output.mp4
+```
+</CodeGroup>
+
+### Scale Algorithms
+
+```bash High quality (Lanczos)
+ffmpeg -i input.mp4 -vf scale=1280:720:flags=lanczos output.mp4
+```
+
+```bash Fast (bilinear)
+ffmpeg -i input.mp4 -vf scale=1280:720:flags=fast_bilinear output.mp4
+```
+
+**Available flags:**
+- `lanczos` - High quality, slower
+- `bicubic` - Good quality, balanced
+- `bilinear` - Fast, lower quality
+- `fast_bilinear` - Fastest
+
+<Note>
+`-2` ensures the dimension is divisible by 2, required for most codecs.
+</Note>
+
+## Crop Filter
+
+Remove portions of the video frame.
+
+<Steps>
+  <Step title="Crop from center">
+    ```bash
+    ffmpeg -i input.mp4 -vf "crop=1280:720" output.mp4
+    ```
+  </Step>
+
+  <Step title="Crop with specific position">
+    ```bash
+    ffmpeg -i input.mp4 -vf "crop=1280:720:0:0" output.mp4
+    ```
+    
+    Format: `crop=width:height:x:y`
+  </Step>
+
+  <Step title="Crop to aspect ratio">
+    ```bash
+    ffmpeg -i input.mp4 -vf "crop=ih*16/9:ih" output.mp4
+    ```
+  </Step>
+</Steps>
+
+### Crop Examples
+
+<CodeGroup>
+```bash Remove black bars (letterbox)
+ffmpeg -i input.mp4 -vf "crop=in_w:in_h-200" output.mp4
+```
+
+```bash Center crop to 1:1 square
+ffmpeg -i input.mp4 -vf "crop=ih:ih" output.mp4
+```
+
+```bash Crop bottom half
+ffmpeg -i input.mp4 -vf "crop=iw:ih/2:0:0" output.mp4
+```
+</CodeGroup>
+
+## Overlay Filter
+
+Composite multiple video streams.
+
+### Basic Watermark
+
+```bash Add logo overlay
+ffmpeg -i video.mp4 -i logo.png -filter_complex \
+  "[1:v]scale=120:-1[logo];[0:v][logo]overlay=10:10" \
+  output.mp4
+```
+
+### Position Shortcuts
+
+<CodeGroup>
+```bash Top-right corner
+ffmpeg -i video.mp4 -i logo.png -filter_complex \
+  "overlay=W-w-10:10" output.mp4
+```
+
+```bash Bottom-left corner
+ffmpeg -i video.mp4 -i logo.png -filter_complex \
+  "overlay=10:H-h-10" output.mp4
+```
+
+```bash Centered
+ffmpeg -i video.mp4 -i logo.png -filter_complex \
+  "overlay=(W-w)/2:(H-h)/2" output.mp4
+```
+</CodeGroup>
+
+**Position variables:**
+- `W` - Main video width
+- `H` - Main video height  
+- `w` - Overlay width
+- `h` - Overlay height
+
+<Warning>
+Both inputs must have the same pixel format. Use `format` or `scale` filters to match formats.
+</Warning>
+
+## Fade Effects
+
+Create smooth transitions.
+
+<CodeGroup>
+```bash Fade in from black
+ffmpeg -i input.mp4 -vf "fade=t=in:st=0:d=2" output.mp4
+```
+
+```bash Fade out to black
+ffmpeg -i input.mp4 -vf "fade=t=out:st=30:d=3" output.mp4
+```
+
+```bash Fade in and out
+ffmpeg -i input.mp4 -vf "fade=t=in:st=0:d=1,fade=t=out:st=29:d=1" output.mp4
+```
+</CodeGroup>
+
+**Fade parameters:**
+- `t`: Type (`in` or `out`)
+- `st`: Start time in seconds
+- `d`: Duration in seconds
+
+## Split and Overlay
+
+Create picture-in-picture or split-screen effects.
+
+### Picture-in-Picture
+
+```bash filtergraph
+ffmpeg -i main.mp4 -i pip.mp4 -filter_complex \
+  "[1:v]scale=320:240[pip];[0:v][pip]overlay=W-w-10:H-h-10" \
+  output.mp4
+```
+
+### Split-Screen
+
+```bash Side by side
+ffmpeg -i left.mp4 -i right.mp4 -filter_complex \
+  "[0:v]scale=960:1080[l];[1:v]scale=960:1080[r];[l][r]hstack" \
+  output.mp4
+```
+
+```bash Top and bottom
+ffmpeg -i top.mp4 -i bottom.mp4 -filter_complex \
+  "[0:v]scale=1920:540[t];[1:v]scale=1920:540[b];[t][b]vstack" \
+  output.mp4
+```
+
+<Note>
+`hstack` stacks horizontally, `vstack` stacks vertically.
+</Note>
+
+## Text and Watermarks
+
+Add dynamic text overlays.
+
+```bash Simple text
+ffmpeg -i input.mp4 -vf \
+  "drawtext=text='Hello World':fontsize=24:fontcolor=white:x=10:y=10" \
+  output.mp4
+```
+
+```bash Timecode display
+ffmpeg -i input.mp4 -vf \
+  "drawtext=text='%{pts\\:hms}':fontsize=32:fontcolor=white:x=10:y=10" \
+  output.mp4
+```
+
+```bash Centered text with background
+ffmpeg -i input.mp4 -vf \
+  "drawtext=text='My Video':fontsize=48:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.5:boxborderw=5" \
+  output.mp4
+```
+
+### Drawtext Options
+
+- `text`: Text to display
+- `fontfile`: Path to font file
+- `fontsize`: Text size in pixels
+- `fontcolor`: Color name or hex (#RRGGBB)
+- `x`, `y`: Position
+- `box`: Enable background box (0 or 1)
+- `boxcolor`: Box color with alpha (color@alpha)
+
+## Color Correction
+
+Adjust brightness, contrast, saturation, and color.
+
+<CodeGroup>
+```bash Adjust brightness/contrast
+ffmpeg -i input.mp4 -vf "eq=brightness=0.1:contrast=1.2" output.mp4
+```
+
+```bash Saturation boost
+ffmpeg -i input.mp4 -vf "eq=saturation=1.5" output.mp4
+```
+
+```bash Color curves
+ffmpeg -i input.mp4 -vf "curves=preset=strong_contrast" output.mp4
+```
+
+```bash Hue rotation
+ffmpeg -i input.mp4 -vf "hue=h=90:s=1.5" output.mp4
+```
+</CodeGroup>
+
+## Deinterlacing
+
+Remove interlacing artifacts.
+
+```bash Yadif deinterlacer (recommended)
+ffmpeg -i interlaced.mp4 -vf yadif output.mp4
+```
+
+```bash Yadif with frame doubling
+ffmpeg -i interlaced.mp4 -vf yadif=1 output.mp4
+```
+
+```bash BWDIF deinterlacer
+ffmpeg -i interlaced.mp4 -vf bwdif output.mp4
+```
+
+**Deinterlace modes:**
+- `yadif=0` - Output one frame per field (default)
+- `yadif=1` - Output one frame per frame (double framerate)
+- `bwdif` - Motion adaptive deinterlacer
+
+<Note>
+Use `-vf yadif=1` when you need to preserve smooth motion in deinterlaced content.
+</Note>
+
+## Frame Rate Conversion
+
+Change video frame rate.
+
+<CodeGroup>
+```bash Set frame rate
+ffmpeg -i input.mp4 -vf "fps=30" output.mp4
+```
+
+```bash Slow motion (interpolate frames)
+ffmpeg -i input.mp4 -vf "minterpolate=fps=60" output.mp4
+```
+
+```bash Fast motion (drop frames)
+ffmpeg -i input.mp4 -vf "setpts=PTS/2,fps=30" output.mp4
+```
+</CodeGroup>
+
+## Transpose and Rotation
+
+Rotate and flip video.
+
+<CodeGroup>
+```bash Rotate 90° clockwise
+ffmpeg -i input.mp4 -vf "transpose=1" output.mp4
+```
+
+```bash Rotate 180°
+ffmpeg -i input.mp4 -vf "transpose=2,transpose=2" output.mp4
+```
+
+```bash Flip horizontally
+ffmpeg -i input.mp4 -vf "hflip" output.mp4
+```
+
+```bash Flip vertically
+ffmpeg -i input.mp4 -vf "vflip" output.mp4
+```
+</CodeGroup>
+
+**Transpose values:**
+- `0` - 90° counterclockwise + vertical flip
+- `1` - 90° clockwise
+- `2` - 90° counterclockwise
+- `3` - 90° clockwise + vertical flip
+
+## Complex Filtergraphs
+
+Build advanced filter graphs with multiple inputs and outputs.
+
+### Mirror Effect
+
+```bash filtergraph
+ffmpeg -i input.mp4 -filter_complex \
+  "[0:v]split[main][tmp];[tmp]crop=iw:ih/2:0:0,vflip[flip];[main][flip]overlay=0:H/2" \
+  output.mp4
+```
+
+**How it works:**
+1. `split` - Duplicate input into two streams `[main]` and `[tmp]`
+2. `crop` - Take top half of `[tmp]`
+3. `vflip` - Flip it vertically to `[flip]`
+4. `overlay` - Combine `[main]` and `[flip]`
+
+### Multiple Inputs with Effects
+
+```bash filtergraph
+ffmpeg -i video1.mp4 -i video2.mp4 -filter_complex \
+  "[0:v]fade=t=out:st=4:d=1[v0];\
+   [1:v]fade=t=in:st=0:d=1[v1];\
+   [v0][v1]concat=n=2:v=1:a=0" \
+  output.mp4
+```
+
+<Steps>
+  <Step title="Define filter chains">
+    Separate chains with semicolons for multiple processing paths.
+  </Step>
+
+  <Step title="Label intermediate outputs">
+    Use `[label]` to reference outputs in subsequent filters.
+  </Step>
+
+  <Step title="Combine results">
+    Use filters like `overlay`, `concat`, or `hstack` to merge streams.
+  </Step>
+</Steps>
+
+## Audio Filters
+
+Process audio alongside video.
+
+<CodeGroup>
+```bash Volume adjustment
+ffmpeg -i input.mp4 -af "volume=1.5" output.mp4
+```
+
+```bash Audio fade
+ffmpeg -i input.mp4 -af "afade=t=in:st=0:d=2,afade=t=out:st=28:d=2" output.mp4
+```
+
+```bash Normalize audio
+ffmpeg -i input.mp4 -af "loudnorm" output.mp4
+```
+
+```bash Add echo effect
+ffmpeg -i input.mp4 -af "aecho=0.8:0.88:60:0.4" output.mp4
+```
+</CodeGroup>
+
+## Performance Tips
+
+<Steps>
+  <Step title="Use simple filters when possible">
+    Complex filtergraphs have more overhead. Use simple chains when sufficient.
+  </Step>
+
+  <Step title="Hardware acceleration compatibility">
+    Some filters require conversion to/from hardware surfaces.
+    ```bash
+    ffmpeg -hwaccel cuda -i input.mp4 -vf "scale_cuda=1280:720" output.mp4
+    ```
+  </Step>
+
+  <Step title="Optimize filter order">
+    Place scale/crop before expensive filters to reduce processing.
+    ```bash
+    ffmpeg -i input.mp4 -vf "scale=1280:720,unsharp" output.mp4
+    ```
+  </Step>
+</Steps>
+
+<Warning>
+Using filters disables copy mode. The video will be decoded and re-encoded.
+</Warning>
+
+## Filter Variables
+
+Common variables available in filter expressions:
+
+| Variable | Description |
+|----------|-------------|
+| `iw`, `ih` | Input width/height |
+| `ow`, `oh` | Output width/height |
+| `w`, `h` | Width/height (context-dependent) |
+| `W`, `H` | Main input width/height (overlay) |
+| `n` | Frame number |
+| `t` | Timestamp in seconds |
+| `pts` | Presentation timestamp |
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Encoding" icon="film" href="/guides/encoding">
+    Apply filters during encoding
+  </Card>
+  <Card title="Streaming" icon="broadcast-tower" href="/guides/streaming">
+    Use filters for streaming preparation
+  </Card>
+  <Card title="Hardware Acceleration" icon="microchip" href="/guides/hardware-acceleration">
+    Hardware-accelerated filtering
+  </Card>
+  <Card title="Format Conversion" icon="repeat" href="/guides/format-conversion">
+    Combine filtering with format changes
+  </Card>
+</CardGroup>

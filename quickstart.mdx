@@ -1,80 +1,201 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Get started with FFmpeg in minutes
 ---
 
-## Get started in three steps
+Get up and running with FFmpeg by learning the basic commands and workflows.
 
-Get your documentation site running locally and make your first customization.
+## Your first conversion
 
-### Step 1: Set up your local environment
+The most common use of FFmpeg is converting media files. Here's a simple example:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+```bash
+ffmpeg -i input.mp4 output.avi
+```
 
-### Step 2: Deploy your changes
+This command converts `input.mp4` to `output.avi`. FFmpeg automatically detects the input format and selects appropriate codecs based on the output file extension.
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
+## Basic usage pattern
+
+<Steps>
+  <Step title="Specify input file">
+    Use the `-i` flag followed by your input file:
+    ```bash
+    ffmpeg -i input.mp4 [options] output.mp4
+    ```
+  </Step>
+
+  <Step title="Add options (optional)">
+    Customize codec, quality, resolution, or other parameters:
+    ```bash
+    ffmpeg -i input.mp4 -c:v libx264 -crf 23 output.mp4
+    ```
+  </Step>
+
+  <Step title="Specify output file">
+    The last argument is always the output filename. The extension determines the container format.
+  </Step>
+</Steps>
+
+## Common tasks
+
+### Convert video format
+
+Convert between different container formats:
+
+<Tabs>
+  <Tab title="MP4 to MKV">
+    ```bash
+    ffmpeg -i input.mp4 -c copy output.mkv
+    ```
+    The `-c copy` option copies streams without re-encoding (fast).
+  </Tab>
+
+  <Tab title="AVI to MP4">
+    ```bash
+    ffmpeg -i input.avi -c:v libx264 -c:a aac output.mp4
+    ```
+    Re-encodes to H.264 video and AAC audio.
+  </Tab>
+
+  <Tab title="MOV to WebM">
+    ```bash
+    ffmpeg -i input.mov -c:v libvpx-vp9 -c:a libopus output.webm
+    ```
+    Encodes to WebM with VP9 and Opus codecs.
+  </Tab>
+</Tabs>
+
+### Extract audio from video
+
+```bash
+ffmpeg -i input.mp4 -vn -c:a copy output.aac
+```
+
+- `-vn` — Disable video
+- `-c:a copy` — Copy audio stream without re-encoding
+
+### Create a video thumbnail
+
+```bash
+ffmpeg -i input.mp4 -ss 00:00:10 -frames:v 1 thumbnail.jpg
+```
+
+- `-ss 00:00:10` — Seek to 10 seconds
+- `-frames:v 1` — Extract one video frame
+
+### Change video resolution
+
+```bash
+ffmpeg -i input.mp4 -vf scale=1280:720 output.mp4
+```
+
+- `-vf scale=1280:720` — Scale video to 1280×720
+
+### Adjust video quality
+
+<CodeGroup>
+```bash Constant Quality (CRF)
+ffmpeg -i input.mp4 -c:v libx264 -crf 23 output.mp4
+```
+
+```bash Target Bitrate
+ffmpeg -i input.mp4 -c:v libx264 -b:v 2M output.mp4
+```
+
+```bash Two-Pass Encoding
+ffmpeg -i input.mp4 -c:v libx264 -b:v 2M -pass 1 -f null /dev/null
+ffmpeg -i input.mp4 -c:v libx264 -b:v 2M -pass 2 output.mp4
+```
+</CodeGroup>
+
+<Note>
+For H.264, CRF values range from 0 (lossless) to 51 (worst quality). A value of 23 is the default and provides good quality.
+</Note>
+
+### Trim video
+
+Extract a specific portion of a video:
+
+```bash
+ffmpeg -i input.mp4 -ss 00:00:30 -t 00:00:10 -c copy output.mp4
+```
+
+- `-ss 00:00:30` — Start at 30 seconds
+- `-t 00:00:10` — Duration of 10 seconds
+
+### Combine audio and video
+
+```bash
+ffmpeg -i video.mp4 -i audio.mp3 -c:v copy -c:a aac output.mp4
+```
+
+Merges separate video and audio files.
+
+## Understanding codec selection
+
+FFmpeg automatically selects codecs based on the output format, but you can override this:
+
+<Accordion title="Video codecs">
+- `libx264` — H.264 (most compatible)
+- `libx265` — H.265/HEVC (better compression)
+- `libvpx-vp9` — VP9 (WebM)
+- `libaom-av1` — AV1 (best compression, slower)
 </Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
+<Accordion title="Audio codecs">
+- `aac` — AAC (most compatible)
+- `libmp3lame` — MP3
+- `libopus` — Opus (best quality)
+- `libvorbis` — Vorbis (WebM)
 </Accordion>
+
+## Getting help
+
+View all available options and codecs:
+
+<CodeGroup>
+```bash Available encoders
+ffmpeg -encoders
+```
+
+```bash Available decoders
+ffmpeg -decoders
+```
+
+```bash Available formats
+ffmpeg -formats
+```
+
+```bash Available codecs
+ffmpeg -codecs
+```
+
+```bash Help for specific codec
+ffmpeg -h encoder=libx264
+```
+</CodeGroup>
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
+  <Card title="Command-line tools" icon="terminal" href="/tools/ffmpeg">
+    Learn all ffmpeg command options and flags
+  </Card>
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+  <Card title="Encoding guide" icon="video" href="/guides/encoding">
+    Master video and audio encoding techniques
+  </Card>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+  <Card title="Filtering" icon="filter" href="/guides/filtering">
+    Apply filters to modify video and audio
+  </Card>
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Streaming" icon="satellite-dish" href="/guides/streaming">
+    Stream video using RTMP, HLS, and DASH
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+<Tip>
+Run `ffmpeg -version` to check your installed version and see which libraries and features are enabled.
+</Tip>

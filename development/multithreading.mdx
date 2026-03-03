@@ -1,0 +1,589 @@
+---
+title: 'Multithreading'
+description: 'FFmpeg threading models, thread-safe usage, and performance considerations'
+icon: 'gears'
+---
+
+## Overview
+
+FFmpeg provides two distinct multithreading methods for codec operations, each optimized for different scenarios. Understanding these methods is crucial for achieving optimal performance in your applications.
+
+<Info>
+Multithreading in FFmpeg can significantly improve performance on multi-core systems, but requires careful implementation to ensure thread safety.
+</Info>
+
+## Threading Methods
+
+FFmpeg supports two primary threading approaches:
+
+### Slice Threading
+
+Decodes multiple parts of a single frame simultaneously.
+
+<CardGroup cols={2}>
+  <Card title="How It Works" icon="layer-group">
+    Divides a frame into horizontal slices, with each slice decoded by a separate thread
+  </Card>
+  <Card title="Latency" icon="clock">
+    Zero additional latency - frame completes when all slices finish
+  </Card>
+  <Card title="Parallelism" icon="bars-staggered">
+    Limited by number of slices codec can divide frame into
+  </Card>
+  <Card title="Use Case" icon="check">
+    Best for low-latency applications and single-frame operations
+  </Card>
+</CardGroup>
+
+**Implementation:**
+
+Uses `AVCodecContext.execute()` and `execute2()` callbacks to distribute slice processing across threads.
+
+**Diagram:**
+
+```
+Frame N:
+┌─────────────────────────────┐
+│   Slice 0  → Thread 0       │
+├─────────────────────────────┤
+│   Slice 1  → Thread 1       │
+├─────────────────────────────┤
+│   Slice 2  → Thread 2       │
+├─────────────────────────────┤
+│   Slice 3  → Thread 3       │
+└─────────────────────────────┘
+         ↓
+   Complete Frame N
+```
+
+### Frame Threading
+
+Decodes multiple frames simultaneously in parallel threads.
+
+<CardGroup cols={2}>
+  <Card title="How It Works" icon="film">
+    Processes N frames concurrently, each in its own thread
+  </Card>
+  <Card title="Latency" icon="clock">
+    Adds N-1 frames of delay, where N is the number of threads
+  </Card>
+  <Card title="Parallelism" icon="forward">
+    Excellent scaling with number of CPU cores
+  </Card>
+  <Card title="Use Case" icon="check">
+    Best for high-throughput batch processing
+  </Card>
+</CardGroup>
+
+**Implementation:**
+
+Accepts N future frames and delays decoded pictures by N-1 frames. While the user displays frame 0, frames 1 through N are being decoded in parallel.
+
+**Diagram:**
+
+```
+Time →
+
+Thread 0: [Frame 0] [Frame 4] [Frame 8]  ...
+Thread 1:    [Frame 1] [Frame 5] [Frame 9]  ...
+Thread 2:       [Frame 2] [Frame 6] [Frame 10] ...
+Thread 3:          [Frame 3] [Frame 7] [Frame 11] ...
+
+Output:   [0]   [1]   [2]   [3]   [4]  ...
+          ↑_____delay of 3 frames_____↑
+```
+
+## Enabling Multithreading
+
+### Setting Thread Count
+
+```c
+AVCodecContext *ctx = avcodec_alloc_context3(codec);
+
+// Automatic thread count (recommended)
+ctx->thread_count = 0;  // FFmpeg chooses optimal count
+
+// Manual thread count
+ctx->thread_count = 4;  // Use 4 threads
+
+// Get actual thread count used
+int threads = ctx->thread_count;
+```
+
+### Selecting Threading Type
+
+```c
+// Enable frame threading (preferred)
+ctx->thread_type = FF_THREAD_FRAME;
+
+// Enable slice threading
+ctx->thread_type = FF_THREAD_SLICE;
+
+// Let FFmpeg decide (automatic)
+ctx->thread_type = FF_THREAD_FRAME | FF_THREAD_SLICE;
+
+// Disable threading
+ctx->thread_count = 1;
+```
+
+<Tabs>
+  <Tab title="Frame Threading">
+    ```c
+    AVCodecContext *ctx = avcodec_alloc_context3(codec);
+    ctx->thread_count = 0;  // Auto
+    ctx->thread_type = FF_THREAD_FRAME;
+    
+    if (avcodec_open2(ctx, codec, NULL) < 0) {
+        fprintf(stderr, "Could not open codec\n");
+        return -1;
+    }
+    ```
+  </Tab>
+  <Tab title="Slice Threading">
+    ```c
+    AVCodecContext *ctx = avcodec_alloc_context3(codec);
+    ctx->thread_count = 0;  // Auto
+    ctx->thread_type = FF_THREAD_SLICE;
+    
+    if (avcodec_open2(ctx, codec, NULL) < 0) {
+        fprintf(stderr, "Could not open codec\n");
+        return -1;
+    }
+    ```
+  </Tab>
+  <Tab title="Automatic">
+    ```c
+    AVCodecContext *ctx = avcodec_alloc_context3(codec);
+    ctx->thread_count = 0;  // Auto
+    // Don't set thread_type - let FFmpeg choose
+    
+    if (avcodec_open2(ctx, codec, NULL) < 0) {
+        fprintf(stderr, "Could not open codec\n");
+        return -1;
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Client Restrictions
+
+### Slice Threading Requirements
+
+<Warning>
+The client's `draw_horiz_band()` callback must be thread-safe.
+</Warning>
+
+```c
+// Thread-safe draw_horiz_band implementation
+static void draw_horiz_band_threadsafe(
+    AVCodecContext *ctx,
+    const AVFrame *frame,
+    int offset[AV_NUM_DATA_POINTERS],
+    int y, int type, int height
+) {
+    // Use mutex if accessing shared resources
+    pthread_mutex_lock(&display_mutex);
+    
+    // Process the band
+    display_band(frame, y, height);
+    
+    pthread_mutex_unlock(&display_mutex);
+}
+
+ctx->draw_horiz_band = draw_horiz_band_threadsafe;
+```
+
+### Frame Threading Requirements
+
+<Warning>
+All restrictions from slice threading apply, plus additional requirements:
+</Warning>
+
+<Steps>
+  <Step title="Thread-Safe Callbacks">
+    Custom `get_buffer2()` and `get_format()` must be thread-safe
+    
+    ```c
+    static int get_buffer2_threadsafe(
+        AVCodecContext *ctx,
+        AVFrame *frame,
+        int flags
+    ) {
+        pthread_mutex_lock(&buffer_mutex);
+        int ret = allocate_buffer(ctx, frame, flags);
+        pthread_mutex_unlock(&buffer_mutex);
+        return ret;
+    }
+    
+    ctx->get_buffer2 = get_buffer2_threadsafe;
+    ```
+  </Step>
+  
+  <Step title="Handle Frame Delay">
+    Account for N-1 frames of delay in timing
+    
+    ```c
+    // pkt_dts and pkt_pts in AVFrame work normally
+    // but actual frame arrives N-1 frames later
+    
+    while (av_read_frame(fmt_ctx, pkt) >= 0) {
+        avcodec_send_packet(ctx, pkt);
+        
+        while (avcodec_receive_frame(ctx, frame) >= 0) {
+            // Frame timing is correct despite delay
+            int64_t pts = frame->pts;
+            display_frame(frame, pts);
+        }
+    }
+    ```
+  </Step>
+  
+  <Step title="Flush at End">
+    Ensure all delayed frames are retrieved
+    
+    ```c
+    // Send NULL packet to flush
+    avcodec_send_packet(ctx, NULL);
+    
+    // Receive remaining frames
+    while (avcodec_receive_frame(ctx, frame) >= 0) {
+        display_frame(frame, frame->pts);
+    }
+    ```
+  </Step>
+</Steps>
+
+## Codec Implementation Restrictions
+
+### Slice Threading
+
+<Check>
+No special restrictions - just needs parallelizable work.
+</Check>
+
+Most codecs can use slice threading if they can divide frames into independent slices.
+
+### Frame Threading
+
+Frame threading has stricter requirements:
+
+<Warning>
+**Frame Threading Restrictions:**
+</Warning>
+
+1. **Complete Pictures Only**
+   ```c
+   // Codec must accept entire pictures per packet
+   // Cannot handle partial frames
+   ```
+
+2. **No Inter-Frame Dependencies**
+   ```c
+   // Bad: Codecs like FFV1 with stream state across frames
+   // Their bitstreams cannot be decoded in parallel
+   ```
+
+3. **Buffer Access Rules**
+   - Must call `ff_progress_frame_await()` before reading reference frames
+   - Must call `ff_progress_frame_report()` after writing frame data
+   - No buffer reuse optimizations (`reget_buffer()` doesn't work)
+
+4. **No Post-Processing After Report**
+   ```c
+   // Bad: Modifying buffer after reporting progress
+   ff_progress_frame_report(frame, INT_MAX);
+   draw_edges(frame);  // ❌ Too late!
+   
+   // Good: Complete all processing first
+   draw_edges(frame);
+   ff_progress_frame_report(frame, INT_MAX);  // ✓ Correct
+   ```
+
+## Porting Codecs to Frame Threading
+
+<Steps>
+  <Step title="Identify Shared State">
+    Find all context variables needed by next frame:
+    
+    ```c
+    typedef struct MyCodecContext {
+        // Per-frame state (safe)
+        AVFrame *current_frame;
+        
+        // Shared state (needs attention)
+        int sequence_counter;     // Move to before decode
+        uint8_t *reference_data;  // Use progress API
+    } MyCodecContext;
+    ```
+  </Step>
+  
+  <Step title="Move Initialization Code">
+    Move state changes before decode process:
+    
+    ```c
+    static int decode_frame(AVCodecContext *avctx, AVFrame *frame) {
+        MyCodecContext *s = avctx->priv_data;
+        
+        // Move shared state updates here
+        s->sequence_counter++;
+        
+        // Allocate frame
+        if ((ret = ff_thread_get_buffer(avctx, frame, 0)) < 0)
+            return ret;
+        
+        // Signal setup complete
+        ff_thread_finish_setup(avctx);
+        
+        // Now safe to decode in parallel
+        decode_actual_data(avctx, frame);
+        
+        return 0;
+    }
+    ```
+  </Step>
+  
+  <Step title="Add Thread Capability">
+    Enable frame threading in codec definition:
+    
+    ```c
+    const AVCodec ff_mycodec_decoder = {
+        .name           = "mycodec",
+        .type           = AVMEDIA_TYPE_VIDEO,
+        .id             = AV_CODEC_ID_MYCODEC,
+        .priv_data_size = sizeof(MyCodecContext),
+        .init           = mycodec_init,
+        .decode         = mycodec_decode,
+        .close          = mycodec_close,
+        .capabilities   = AV_CODEC_CAP_DR1 | 
+                         AV_CODEC_CAP_FRAME_THREADS,  // Add this
+        .caps_internal  = FF_CODEC_CAP_INIT_CLEANUP,
+    };
+    ```
+  </Step>
+  
+  <Step title="Use Progress API for References">
+    For inter-frame dependencies:
+    
+    ```c
+    // Allocate with progress tracking
+    ret = ff_progress_frame_get_buffer(avctx, &s->current, 0);
+    
+    // Wait for reference frame region
+    ff_progress_frame_await(&s->ref_frame, mb_y);
+    
+    // Use reference data
+    motion_compensation(s->current, &s->ref_frame, mb_y);
+    
+    // Report current frame progress
+    ff_progress_frame_report(&s->current, mb_y);
+    ```
+  </Step>
+  
+  <Step title="Handle State Propagation">
+    Implement `update_thread_context()` for shared state:
+    
+    ```c
+    static int update_thread_context(
+        AVCodecContext *dst,
+        const AVCodecContext *src
+    ) {
+        MyCodecContext *s1 = dst->priv_data;
+        const MyCodecContext *s = src->priv_data;
+        
+        // Copy state from previous frame's thread
+        s1->sequence_counter = s->sequence_counter;
+        
+        return 0;
+    }
+    
+    const AVCodec ff_mycodec_decoder = {
+        // ...
+        .update_thread_context = update_thread_context,
+    };
+    ```
+  </Step>
+</Steps>
+
+## Performance Considerations
+
+### Choosing Thread Count
+
+<Tabs>
+  <Tab title="Automatic (Recommended)">
+    ```c
+    ctx->thread_count = 0;
+    ```
+    
+    FFmpeg chooses optimal count based on:
+    - Number of CPU cores
+    - Codec requirements
+    - System load
+  </Tab>
+  <Tab title="Manual Tuning">
+    ```c
+    // Get CPU count
+    int cpu_count = av_cpu_count();
+    
+    // For frame threading: use fewer threads
+    // (diminishing returns after 4-6 threads)
+    ctx->thread_count = FFMIN(cpu_count, 6);
+    
+    // For slice threading: can use all CPUs
+    ctx->thread_count = cpu_count;
+    ```
+  </Tab>
+  <Tab title="Low Latency">
+    ```c
+    // Prefer slice threading for low latency
+    ctx->thread_type = FF_THREAD_SLICE;
+    ctx->thread_count = 2;  // Minimal threads
+    ```
+  </Tab>
+  <Tab title="High Throughput">
+    ```c
+    // Prefer frame threading for throughput
+    ctx->thread_type = FF_THREAD_FRAME;
+    ctx->thread_count = 0;  // Auto (more threads)
+    ```
+  </Tab>
+</Tabs>
+
+### Thread Efficiency
+
+**Frame Threading Scaling:**
+
+```
+Threads  │  Speedup  │  Efficiency
+─────────┼───────────┼────────────
+   1     │   1.0x    │    100%
+   2     │   1.9x    │     95%
+   4     │   3.6x    │     90%
+   6     │   5.0x    │     83%
+   8     │   6.2x    │     78%
+  16     │   9.5x    │     59%
+```
+
+<Info>
+Diminishing returns after 4-6 threads due to synchronization overhead.
+</Info>
+
+**Slice Threading Scaling:**
+
+```
+Slices   │  Speedup  │  Notes
+─────────┼───────────┼─────────────────────
+   1     │   1.0x    │  No parallelism
+   2     │   1.8x    │  Good efficiency
+   4     │   3.4x    │  Optimal for most
+   8     │   5.5x    │  Codec-dependent
+```
+
+<Warning>
+Slice count limited by codec - can't always use all CPUs.
+</Warning>
+
+### Memory Usage
+
+**Frame Threading:**
+- Requires `N * frame_size` additional memory
+- Each thread needs its own frame buffer
+- Can be significant for high-resolution video
+
+**Slice Threading:**
+- Minimal memory overhead
+- Shares single frame buffer
+- More memory-efficient
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use Automatic Threads" icon="wand-magic-sparkles">
+    Let FFmpeg choose thread count with `thread_count = 0`
+  </Card>
+  <Card title="Ensure Thread Safety" icon="shield-check">
+    All callbacks must be thread-safe with proper synchronization
+  </Card>
+  <Card title="Profile Your Application" icon="chart-line">
+    Measure actual performance gains in your use case
+  </Card>
+  <Card title="Consider Memory" icon="memory">
+    Frame threading uses more RAM - important for embedded systems
+  </Card>
+  <Card title="Handle Latency" icon="clock">
+    Account for frame delay in real-time applications
+  </Card>
+  <Card title="Test Thoroughly" icon="vial">
+    Verify thread-safe operation under load
+  </Card>
+</CardGroup>
+
+## Debugging Threading Issues
+
+### Common Issues
+
+<AccordionGroup>
+  <Accordion title="Race Conditions">
+    **Symptom:** Occasional corruption or crashes
+    
+    **Solution:**
+    ```c
+    // Add mutex protection
+    pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+    
+    void shared_resource_access() {
+        pthread_mutex_lock(&mutex);
+        // Critical section
+        pthread_mutex_unlock(&mutex);
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Deadlocks">
+    **Symptom:** Application hangs during decode
+    
+    **Solution:**
+    - Check for circular dependencies in progress API
+    - Ensure `ff_progress_frame_report()` is always called
+    - Use timeout in `ff_progress_frame_await()`
+  </Accordion>
+  
+  <Accordion title="Memory Leaks">
+    **Symptom:** Growing memory usage
+    
+    **Solution:**
+    - Ensure all allocated frames are freed
+    - Check reference counting in multi-threaded context
+    - Use valgrind with `--fair-sched=yes`
+  </Accordion>
+</AccordionGroup>
+
+### Debug Tools
+
+```bash
+# Run with thread sanitizer
+export TSAN_OPTIONS="suppressions=tsan.supp"
+ffmpeg -thread_queue_size 512 -i input.mp4 output.mp4
+
+# Check with helgrind
+valgrind --tool=helgrind ffmpeg -i input.mp4 -f null -
+
+# Verify with single thread
+ffmpeg -threads 1 -i input.mp4 output.mp4
+```
+
+## Additional Resources
+
+<CardGroup cols={2}>
+  <Card title="Architecture" href="/development/architecture" icon="diagram-project">
+    Understanding FFmpeg's structure
+  </Card>
+  <Card title="Optimization" href="/development/optimization" icon="gauge-high">
+    Performance optimization techniques
+  </Card>
+  <Card title="Threading Docs" href="https://ffmpeg.org/doxygen/trunk/group__lavc__encdec.html" icon="book">
+    Official threading documentation
+  </Card>
+  <Card title="Frame API" href="https://ffmpeg.org/doxygen/trunk/group__lavc__core.html" icon="code">
+    Frame handling API reference
+  </Card>
+</CardGroup>

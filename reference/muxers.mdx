@@ -1,0 +1,383 @@
+---
+title: Muxers
+description: Output format handlers in FFmpeg
+---
+
+Muxers in FFmpeg are responsible for writing container formats by combining multiple streams (video, audio, subtitles) into output files. This reference lists all available muxers for creating output media.
+
+## Multimedia Muxers
+
+### Common Container Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `matroska` | Matroska | .mkv | Matroska video container |
+| `matroska_audio` | Matroska Audio | .mka | Matroska audio-only container |
+| `webm` | WebM | .webm | WebM container (VP8/VP9/AV1) |
+| `mp4` | MP4 | .mp4 | MPEG-4 Part 14 container |
+| `mov` | QuickTime | .mov | QuickTime container |
+| `ipod` | iPod MP4 | .m4v, .m4a | iPod-compatible MP4 |
+| `psp` | PSP MP4 | .mp4 | PlayStation Portable MP4 |
+| `ismv` | ISMV | .ismv | Microsoft Smooth Streaming |
+| `f4v` | F4V | .f4v | Flash MP4 container |
+| `avi` | AVI | .avi | Audio Video Interleave |
+| `mpegts` | MPEG-TS | .ts, .m2ts | MPEG Transport Stream |
+| `mpeg1system` | MPEG-1 System | .mpg | MPEG-1 System Stream |
+| `mpeg2vob` | MPEG-2 VOB | .vob | DVD Video Object |
+| `mpeg1vcd` | MPEG-1 VCD | .mpg | Video CD format |
+| `mpeg2svcd` | MPEG-2 SVCD | .mpg | Super Video CD |
+| `mpeg2dvd` | MPEG-2 DVD | .mpg | DVD-compliant MPEG-2 |
+| `asf` | ASF | .asf | Advanced Systems Format |
+| `asf_stream` | ASF Stream | .asf | ASF for streaming |
+| `flv` | FLV | .flv | Flash Video |
+| `ogg` | Ogg | .ogg, .ogv | Ogg container |
+| `ogv` | Ogg Video | .ogv | Ogg video |
+| `oga` | Ogg Audio | .oga | Ogg audio |
+| `nut` | NUT | .nut | NUT container |
+| `gxf` | GXF | .gxf | General eXchange Format |
+
+### Professional Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `mxf` | MXF | .mxf | Material eXchange Format |
+| `mxf_d10` | MXF D-10 | .mxf | SMPTE D-10 MXF |
+| `mxf_opatom` | MXF OP-Atom | .mxf | MXF Operational Pattern Atom |
+
+## Video-Only Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `h264` | H.264 | .h264, .264 | Raw H.264/AVC elementary stream |
+| `hevc` | HEVC | .hevc, .h265 | Raw HEVC/H.265 elementary stream |
+| `av1` | AV1 | .av1 | AV1 video elementary stream |
+| `obu` | AV1 OBU | .obu | AV1 Open Bitstream Units |
+| `mpeg1video` | MPEG-1 Video | .m1v | MPEG-1 video stream |
+| `mpeg2video` | MPEG-2 Video | .m2v | MPEG-2 video stream |
+| `m4v` | M4V | .m4v | Raw MPEG-4 video |
+| `dirac` | Dirac | .drc | Dirac video stream |
+| `dnxhd` | DNxHD | .dnxhd | Avid DNxHD stream |
+| `cavsvideo` | AVS | .cavs | Chinese AVS video |
+| `ivf` | IVF | .ivf | Indeo Video Format (VP8/VP9) |
+| `rawvideo` | Raw Video | .yuv, .rgb | Uncompressed raw video |
+| `mjpeg` | Motion JPEG | .mjpeg | Motion JPEG stream |
+| `avs2` | AVS2 | .avs2 | AVS2 video stream |
+| `avs3` | AVS3 | .avs3 | AVS3 video stream |
+| `evc` | EVC | .evc | MPEG-5 EVC stream |
+
+## Audio-Only Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `mp3` | MP3 | .mp3 | MPEG Audio Layer 3 |
+| `mp2` | MP2 | .mp2 | MPEG Audio Layer 2 |
+| `aac` | AAC | .aac | Advanced Audio Coding (ADTS) |
+| `adts` | ADTS | .aac | AAC with ADTS headers |
+| `latm` | LATM | .latm | AAC LATM |
+| `flac` | FLAC | .flac | Free Lossless Audio Codec |
+| `wav` | WAV | .wav | Waveform Audio File Format |
+| `aiff` | AIFF | .aif, .aiff | Audio Interchange File Format |
+| `opus` | Opus | .opus | Opus in Ogg container |
+| `tta` | TTA | .tta | True Audio |
+| `ac3` | AC-3 | .ac3 | Dolby Digital |
+| `ac4` | AC-4 | .ac4 | AC-4 audio |
+| `eac3` | E-AC-3 | .eac3 | Dolby Digital Plus |
+| `dts` | DTS | .dts | DTS Coherent Acoustics |
+| `mlp` | MLP | .mlp | Meridian Lossless Packing |
+| `sbc` | SBC | .sbc | Low Complexity Subband Codec |
+| `amr` | AMR | .amr | Adaptive Multi-Rate |
+| `au` | AU | .au | Sun/NeXT audio |
+| `caf` | CAF | .caf | Core Audio Format |
+| `gsm` | GSM | .gsm | GSM audio |
+| `ilbc` | iLBC | .lbc | Internet Low Bitrate Codec |
+| `ircam` | IRCAM | .sf | Berkeley/IRCAM/CARL audio |
+
+### PCM Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `pcm_s16le` | PCM | .sw | 16-bit signed LE PCM |
+| `pcm_s16be` | PCM | .sb | 16-bit signed BE PCM |
+| `pcm_s24le` | PCM | .s24le | 24-bit signed LE PCM |
+| `pcm_s24be` | PCM | .s24be | 24-bit signed BE PCM |
+| `pcm_s32le` | PCM | .s32le | 32-bit signed LE PCM |
+| `pcm_s32be` | PCM | .s32be | 32-bit signed BE PCM |
+| `pcm_f32le` | PCM | .f32le | 32-bit float LE PCM |
+| `pcm_f32be` | PCM | .f32be | 32-bit float BE PCM |
+| `pcm_f64le` | PCM | .f64le | 64-bit float LE PCM |
+| `pcm_f64be` | PCM | .f64be | 64-bit float BE PCM |
+| `pcm_alaw` | A-law | .al | A-law compressed PCM |
+| `pcm_mulaw` | μ-law | .ul | μ-law compressed PCM |
+| `pcm_vidc` | VIDC | .vidc | Archimedes VIDC PCM |
+
+## Streaming Muxers
+
+| Muxer | Format | Description |
+|-------|--------|-------------|
+| `hls` | HLS | HTTP Live Streaming (Apple) |
+| `dash` | DASH | Dynamic Adaptive Streaming over HTTP |
+| `rtp` | RTP | Real-time Transport Protocol |
+| `rtp_mpegts` | RTP MPEG-TS | MPEG-TS over RTP |
+| `rtsp` | RTSP | Real-Time Streaming Protocol |
+| `sap` | SAP | Session Announcement Protocol |
+| `smoothstreaming` | Smooth Streaming | Microsoft Smooth Streaming |
+| `segment` | Segment | Segment muxer |
+| `stream_segment` | Stream Segment | Streaming segment muxer |
+| `hds` | HDS | HTTP Dynamic Streaming (Adobe) |
+
+## Image Sequence Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `image2` | Image Sequence | various | Generic image sequence writer |
+| `image2pipe` | Image Pipe | various | Image sequence to pipe |
+| `apng` | APNG | .png | Animated PNG |
+| `gif` | GIF | .gif | Graphics Interchange Format |
+
+## Subtitle Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `srt` | SubRip | .srt | SubRip text subtitles |
+| `ass` | ASS/SSA | .ass | Advanced SubStation Alpha |
+| `webvtt` | WebVTT | .vtt | Web Video Text Tracks |
+| `jacosub` | JACOsub | .jss | JACOsub format |
+| `microdvd` | MicroDVD | .sub | MicroDVD format |
+| `scc` | SCC | .scc | Scenarist Closed Caption |
+| `mcc` | MCC | .mcc | MacCaption format |
+| `lrc` | LRC | .lrc | LRC lyrics format |
+
+## Special Purpose Muxers
+
+### Metadata & Testing
+
+| Muxer | Purpose | Output | Description |
+|-------|---------|--------|-------------|
+| `null` | Null | none | Discard output (testing) |
+| `crc` | CRC | .crc | CRC checksum |
+| `framecrc` | Frame CRC | .crc | Per-frame CRC checksums |
+| `md5` | MD5 | .md5 | MD5 hash |
+| `framemd5` | Frame MD5 | .md5 | Per-frame MD5 hashes |
+| `hash` | Hash | .hash | Generic hash output |
+| `framehash` | Frame Hash | .hash | Per-frame hash output |
+| `ffmetadata` | Metadata | .txt | FFmpeg metadata format |
+| `data` | Raw Data | .data | Arbitrary data muxer |
+| `fifo` | FIFO | various | FIFO queue muxer |
+
+### Specialized Muxers
+
+| Muxer | Format | Extensions | Description |
+|-------|--------|------------|-------------|
+| `a64` | Commodore 64 | .a64 | Commodore 64 video |
+| `adx` | ADX | .adx | CRI ADX audio |
+| `apm` | APM | .apm | Ubisoft APM audio |
+| `aptx` | aptX | .aptx | aptX Bluetooth audio |
+| `aptx_hd` | aptX HD | .aptx | aptX HD Bluetooth audio |
+| `argo_asf` | Argo ASF | .asf | Argonaut ASF |
+| `argo_cvg` | Argo CVG | .cvg | Argonaut CVG |
+| `ast` | AST | .ast | AST audio |
+| `avif` | AVIF | .avif | AV1 Image File Format |
+| `avm2` | AVM2 | .swf | Flash 9 AVM2 |
+| `bit` | Bitmap | .bit | G.729 BIT file |
+| `codec2` | Codec2 | .c2 | Codec2 audio |
+| `codec2raw` | Codec2 Raw | .c2 | Raw Codec2 |
+| `dfpwm` | DFPWM | .dfpwm | DFPWM1a audio |
+| `dv` | DV | .dv | Digital Video |
+| `filmstrip` | Filmstrip | .flm | Adobe Filmstrip |
+| `fits` | FITS | .fits | Flexible Image Transport |
+| `g722` | G.722 | .g722 | ITU G.722 audio |
+| `g723_1` | G.723.1 | .g723_1 | ITU G.723.1 audio |
+| `g726` | G.726 | .g726 | ITU G.726 audio |
+| `g726le` | G.726 LE | .g726 | G.726 little-endian |
+| `ico` | ICO | .ico | Windows Icon |
+| `iamf` | IAMF | .iamf | Immersive Audio Model |
+| `kvag` | KVAG | .kvag | Simon & Schuster KVAG |
+| `lc3` | LC3 | .lc3 | LC3 Bluetooth audio |
+| `roq` | RoQ | .roq | id Software RoQ |
+| `rso` | RSO | .rso | Lego Mindstorms RSO |
+| `sox` | SoX | .sox | SoX native audio |
+| `spdif` | S/PDIF | .spdif | IEC 61937 encapsulation |
+| `swf` | SWF | .swf | Flash (SWF) |
+| `tee` | Tee | various | Multiple output wrapper |
+| `uncodedframecrc` | Uncoded CRC | .crc | Uncoded frame CRC |
+
+## Usage Examples
+
+### Basic Muxing
+
+```bash
+# Convert container format
+ffmpeg -i input.avi -c copy output.mkv
+
+# Specify output format explicitly
+ffmpeg -i input.avi -f mp4 output.mp4
+
+# Multiple audio streams
+ffmpeg -i video.mp4 -i audio1.aac -i audio2.aac -c copy -map 0:v -map 1:a -map 2:a output.mkv
+```
+
+### Format-Specific Options
+
+```bash
+# MP4 with fast start (web optimization)
+ffmpeg -i input.mkv -c copy -movflags +faststart output.mp4
+
+# MP4 with fragmentation
+ffmpeg -i input.mkv -c copy -movflags +frag_keyframe+empty_moov output.mp4
+
+# Matroska with specific codec tags
+ffmpeg -i input.mp4 -c copy -codec_tag:v hvc1 output.mkv
+
+# AVI with specific fourcc
+ffmpeg -i input.mp4 -c copy -vtag xvid output.avi
+```
+
+### Streaming Output
+
+```bash
+# HLS streaming
+ffmpeg -i input.mp4 -c copy -f hls -hls_time 10 -hls_list_size 0 playlist.m3u8
+
+# DASH streaming
+ffmpeg -i input.mp4 -c copy -f dash -seg_duration 10 manifest.mpd
+
+# RTP streaming
+ffmpeg -i input.mp4 -c copy -f rtp rtp://239.0.0.1:5004
+
+# Multiple outputs with tee muxer
+ffmpeg -i input.mp4 -c copy -f tee "[f=mp4]output.mp4|[f=mkv]output.mkv"
+```
+
+### Image Sequence Output
+
+```bash
+# Extract frames to PNG
+ffmpeg -i input.mp4 -f image2 frame%04d.png
+
+# Extract frames at specific rate
+ffmpeg -i input.mp4 -vf fps=1 -f image2 frame%04d.jpg
+
+# Create animated PNG
+ffmpeg -i input.mp4 -f apng output.png
+
+# Create GIF
+ffmpeg -i input.mp4 -f gif output.gif
+```
+
+### Quality & Testing
+
+```bash
+# Generate CRC for verification
+ffmpeg -i input.mp4 -f framecrc output.crc
+
+# Generate MD5 hash
+ffmpeg -i input.mp4 -f md5 output.md5
+
+# Null output (for testing encoding speed)
+ffmpeg -i input.mp4 -c:v libx264 -f null -
+```
+
+### Advanced Muxing Options
+
+```bash
+# Set container metadata
+ffmpeg -i input.mp4 -c copy -metadata title="My Video" -metadata artist="Creator" output.mkv
+
+# Add chapters
+ffmpeg -i input.mp4 -i chapters.txt -c copy -map_chapters 1 output.mkv
+
+# Custom stream metadata
+ffmpeg -i input.mp4 -c copy -metadata:s:a:0 language=eng -metadata:s:a:1 language=spa output.mkv
+
+# Set disposition
+ffmpeg -i input.mkv -c copy -disposition:a:0 default output.mkv
+```
+
+## HLS Muxer Options
+
+```bash
+# Basic HLS
+ffmpeg -i input.mp4 -c copy -f hls output.m3u8
+
+# Custom segment duration
+ffmpeg -i input.mp4 -c copy -f hls -hls_time 6 output.m3u8
+
+# Keep all segments
+ffmpeg -i input.mp4 -c copy -f hls -hls_list_size 0 output.m3u8
+
+# Custom segment naming
+ffmpeg -i input.mp4 -c copy -f hls -hls_segment_filename 'segment_%03d.ts' output.m3u8
+
+# Generate separate playlists
+ffmpeg -i input.mp4 -c copy -f hls -master_pl_name master.m3u8 output.m3u8
+```
+
+## DASH Muxer Options
+
+```bash
+# Basic DASH
+ffmpeg -i input.mp4 -c copy -f dash output.mpd
+
+# Custom segment duration
+ffmpeg -i input.mp4 -c copy -f dash -seg_duration 5 output.mpd
+
+# Custom initialization segment
+ffmpeg -i input.mp4 -c copy -f dash -init_seg_name init-\$RepresentationID\$.m4s output.mpd
+
+# Enable single file mode
+ffmpeg -i input.mp4 -c copy -f dash -single_file 1 output.mpd
+```
+
+## Segment Muxer Options
+
+```bash
+# Segment video by time
+ffmpeg -i input.mp4 -c copy -f segment -segment_time 60 output%03d.mp4
+
+# Segment at keyframes
+ffmpeg -i input.mp4 -c copy -f segment -segment_time 60 -force_key_frames "expr:gte(t,n_forced*60)" output%03d.mp4
+
+# Segment with list
+ffmpeg -i input.mp4 -c copy -f segment -segment_list segments.txt output%03d.mp4
+
+# Custom segment format
+ffmpeg -i input.mp4 -c copy -f segment -segment_format mpegts output%03d.ts
+```
+
+## MP4 Muxer Options
+
+```bash
+# Fast start for web
+ffmpeg -i input.mkv -c copy -movflags +faststart output.mp4
+
+# Fragment for streaming
+ffmpeg -i input.mkv -c copy -movflags +frag_keyframe+empty_moov output.mp4
+
+# Separate MOOF (for DASH/HLS)
+ffmpeg -i input.mkv -c copy -movflags +frag_keyframe+separate_moof+default_base_moof output.mp4
+
+# Write ISML manifest
+ffmpeg -i input.mkv -c copy -movflags +isml+frag_keyframe output.mp4
+```
+
+## Troubleshooting
+
+```bash
+# Force format when extension doesn't match
+ffmpeg -i input.avi -c copy -f matroska output.file
+
+# Fix container without re-encoding
+ffmpeg -i broken.mp4 -c copy -f mp4 fixed.mp4
+
+# Interleave properly for streaming
+ffmpeg -i input.mkv -c copy -max_interleave_delta 0 output.mp4
+
+# Set explicit codec tags
+ffmpeg -i input.mp4 -c copy -tag:v hvc1 output.mp4
+```
+
+## See Also
+
+- [Formats](/reference/formats) - Container format overview
+- [Demuxers](/reference/demuxers) - Input format handlers
+- [Encoders](/reference/encoders) - Available encoders

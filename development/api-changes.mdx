@@ -1,0 +1,557 @@
+---
+title: 'API Changes'
+description: 'Track FFmpeg API changes, versioning information, and breaking changes across versions'
+icon: 'code-compare'
+---
+
+## Overview
+
+FFmpeg's API evolves over time with new features, improvements, and occasional breaking changes. This page documents recent API changes to help developers maintain compatibility across versions.
+
+<Warning>
+Always check API compatibility when upgrading FFmpeg versions. Breaking changes may require code modifications.
+</Warning>
+
+## Version History
+
+The last version increases of all libraries were on **2025-03-28**.
+
+## Recent Major Releases
+
+- **FFmpeg 8.0** - Cut on 2025-07-xx
+- **FFmpeg 7.1** - Cut on 2024-09-23
+- **FFmpeg 7.0** - Cut on 2024-03-25
+- **FFmpeg 6.1** - Cut on 2023-10-31
+- **FFmpeg 6.0** - Cut on 2023-02-16
+
+## Latest API Changes (2026)
+
+### February 2026
+
+#### Demuxer Command API
+
+**Added in libavformat 62.10.100**
+
+```c
+// New demuxer command API
+avformat_send_command();
+avformat_receive_command_reply();
+enum AVFormatCommandID;
+```
+
+Allows sending commands to demuxers for runtime control.
+
+#### AVFormatContext Name Field
+
+**Added in libavformat 62.9.100**
+
+```c
+AVFormatContext.name
+```
+
+Provides a human-readable name for the format context.
+
+#### Hardware Format Testing
+
+**Added in libswscale 9.4.100**
+
+```c
+sws_test_hw_format();
+```
+
+Test hardware pixel format support.
+
+#### FPU Assertion Deprecation
+
+**Deprecated in libavutil 60.25.100**
+
+<Warning>
+`av_assert0_fpu()` and `av_assert2_fpu()` are deprecated without replacement.
+</Warning>
+
+### January 2026
+
+#### D3D11 Enhancement
+
+**Added in libavutil 60.24.100**
+
+```c
+// AVD3D11VADeviceContext additions
+BindFlags
+MiscFlags
+```
+
+Added Direct3D 11 device context flags for more control.
+
+#### ARM CRC CPU Flag
+
+**Added in libavutil 60.23.100**
+
+```c
+AV_CPU_FLAG_ARM_CRC
+```
+
+Detection for ARM CRC32 instructions.
+
+#### CLMUL CPU Flag
+
+**Added in libavutil 60.22.100**
+
+```c
+AV_CPU_FLAG_CLMUL
+```
+
+Carry-less multiplication instruction support.
+
+## API Changes (2025)
+
+### December 2025
+
+#### JPEG XS Codec
+
+**Added in libavcodec 62.23.100**
+
+```c
+AV_CODEC_ID_JPEGXS
+```
+
+Support for JPEG XS codec.
+
+#### IAMF Demixing Matrix
+
+**Added in libavutil 60.21.100**
+
+```c
+AVIAMFLayer.nb_demixing_matrix
+```
+
+Immersive Audio Model and Formats enhancement.
+
+#### Synchronous Frame Reception
+
+**Added in libavcodec 62.22.101**
+
+```c
+avcodec_receive_frame_flags();
+AV_CODEC_RECEIVE_FRAME_FLAG_SYNCHRONOUS;
+```
+
+Allows synchronous frame reception in decoders.
+
+#### Vulkan Optional Extensions
+
+**Added in libavutil 60.20.100**
+
+```c
+av_vk_get_optional_instance_extensions();
+av_vk_get_optional_device_extensions();
+```
+
+Query optional Vulkan extensions.
+
+### November 2025
+
+#### AMF Device Context Locking
+
+**Added in libavutil 60.19.100**
+
+```c
+AVAMFDeviceContext.lock
+AVAMFDeviceContext.unlock
+```
+
+Thread-safe AMF hardware context operations.
+
+#### CPU Force Flag Deprecation
+
+**Deprecated in libavutil 60.18.100**
+
+<Warning>
+`AV_CPU_FLAG_FORCE` is deprecated without replacement.
+</Warning>
+
+#### Parser API Changes
+
+**Changed in libavcodec 62.19.100**
+
+Scheduled change: `AVCodecParser` and `av_parser_init()` will use `enum AVCodecID` instead of int.
+
+**Deprecated in libavcodec 62.18.100**
+
+<Warning>
+The following AVCodecParser fields are deprecated:
+- `priv_data_size`
+- `parser_init`
+- `parser_parse`
+- `parser_close`
+- `split`
+</Warning>
+
+### October 2025
+
+#### Packet-Frame Side Data Conversion
+
+**Added in libavcodec 62.17.100**
+
+```c
+av_packet_side_data_from_frame();
+av_packet_side_data_to_frame();
+```
+
+Convert side data between packets and frames.
+
+#### Extended Color Spaces
+
+**Added in libavutil 60.16.100**
+
+```c
+AVCOL_TRC_EXT_BASE
+AVCOL_TRC_V_LOG
+AVCOL_PRI_EXT_BASE
+AVCOL_PRI_V_GAMUT
+```
+
+Support for extended color primaries and transfer characteristics.
+
+#### EOTF Gamma Approximation
+
+**Added in libavutil 60.14.100**
+
+```c
+av_csp_approximate_eotf_gamma();
+```
+
+Approximate EOTF as a gamma curve.
+
+### September 2025
+
+#### Alpha Mode Support
+
+**Added in libavutil 60.11.100**
+
+```c
+enum AVAlphaMode;
+AVFrame.alpha_mode;
+av_alpha_mode_name();
+av_alpha_mode_from_name();
+```
+
+Comprehensive alpha channel handling across the API.
+
+**Added in libavcodec 62.15.100**
+
+```c
+AVCodecContext.alpha_mode
+AVCodecParameters.alpha_mode
+AV_CODEC_CONFIG_ALPHA_MODE
+```
+
+**Added in libavfilter 11.6.100**
+
+```c
+AVFilterLink.alpha_mode
+```
+
+**Added in libavfilter 11.7.100**
+
+```c
+av_buffersink_get_alpha_mode();
+```
+
+**Added in libavfilter 11.8.100**
+
+```c
+AVBufferSrcParameters.alpha_mode
+```
+
+#### D3D12 Enhancements
+
+**Added in libavutil 60.13.100**
+
+```c
+AVD3D12VADeviceContext.resource_flags
+AVD3D12VADeviceContext.heap_flags
+AVD3D12VAFramesContext.heap_flags
+```
+
+Enhanced Direct3D 12 resource management.
+
+**Added in libavutil 60.12.100**
+
+```c
+AVD3D12VAFrame.subresource_index
+AVD3D12VAFramesContext.texture_array
+enum AVD3D12VAFrameFlags
+```
+
+Texture array support for D3D12.
+
+#### Swscale Unstable Flag
+
+**Added in libswscale 9.3.100**
+
+```c
+SWS_UNSTABLE
+```
+
+Mark potentially unstable scaling configurations.
+
+### August 2025
+
+#### EXIF Metadata Support
+
+**Added in libavcodec 62.13.100**
+
+```c
+enum AVTiffDataType
+enum AVExifHeaderMode
+struct AVExifMetadata
+struct AVExifEntry
+
+av_exif_get_tag_name();
+av_exif_get_tag_id();
+av_exif_set_entry();
+av_exif_get_entry();
+av_exif_remove_entry();
+av_exif_parse_buffer();
+av_exif_write();
+av_exif_free();
+av_exif_ifd_to_dict();
+av_exif_clone_ifd();
+av_exif_matrix_to_orientation();
+av_exif_orientation_to_matrix();
+```
+
+Comprehensive EXIF metadata handling.
+
+**Added in libavutil 60.10.100**
+
+```c
+AV_FRAME_DATA_EXIF
+```
+
+**Added in libavcodec 62.14.100**
+
+```c
+AV_PKT_DATA_EXIF
+```
+
+**Added in libavcodec 62.13.101**
+
+```c
+AV_EXIF_FLAG_RECURSIVE
+```
+
+### July 2025
+
+#### SMPTE 436M Ancillary Data
+
+**Added in libavcodec 62.10.100**
+
+```c
+AV_CODEC_ID_SMPTE_436M_ANC
+// New public header
+smpte_436m.h
+```
+
+Support for SMPTE 436M ancillary data.
+
+#### ProRes RAW Codec
+
+**Added in libavcodec 62.9.100**
+
+```c
+AV_CODEC_ID_PRORES_RAW
+```
+
+#### Parametric Immersive Spherical
+
+**Added in libavutil 60.7.100**
+
+```c
+AV_SPHERICAL_PARAMETRIC_IMMERSIVE
+```
+
+#### Format-Safe scanf
+
+**Added in libavutil 60.6.100**
+
+```c
+av_scanf_format();
+av_sscanf(); // Now uses av_scanf_format()
+```
+
+#### OpenHarmony Codec Support
+
+**Added in libavutil 60.5.100**
+
+```c
+AV_HWDEVICE_TYPE_OHCODEC
+AV_PIX_FMT_OHCODEC
+AVOHCodecDeviceContext
+```
+
+## Breaking Changes
+
+### Major Version Transitions
+
+<AccordionGroup>
+  <Accordion title="FFmpeg 8.0 Breaking Changes">
+    - OGG format: Dropped header packets from secondary chained streams
+    - MXF: Uses `AV_CODEC_ID_SMPTE_436M_ANC` instead of `AV_CODEC_ID_NONE`
+  </Accordion>
+  
+  <Accordion title="FFmpeg 7.0 Breaking Changes">
+    - Format context: Several internal fields made private
+    - Codec parser: Multiple parser fields deprecated
+    - Buffersink: Int-list options replaced with array-type options
+  </Accordion>
+  
+  <Accordion title="FFmpeg 6.0 Breaking Changes">
+    - Channel layout API: Complete overhaul to AVChannelLayout struct
+    - Deprecated uint64 channel masks
+    - Frame fields: Multiple fields deprecated in favor of flags
+  </Accordion>
+</AccordionGroup>
+
+## Migration Guide
+
+### Updating Channel Layout Code (FFmpeg 6.0+)
+
+**Old API (deprecated):**
+
+```c
+AVCodecContext.channels
+AVCodecContext.channel_layout // uint64_t
+```
+
+**New API:**
+
+```c
+AVCodecContext.ch_layout // AVChannelLayout struct
+
+// Old code
+ctx->channels = 2;
+ctx->channel_layout = AV_CH_LAYOUT_STEREO;
+
+// New code
+AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
+av_channel_layout_copy(&ctx->ch_layout, &stereo);
+```
+
+### Updating Frame Flags (FFmpeg 5.1+)
+
+**Old API (deprecated):**
+
+```c
+frame->interlaced_frame
+frame->top_field_first
+frame->key_frame
+```
+
+**New API:**
+
+```c
+frame->flags // Use AV_FRAME_FLAG_* constants
+
+// Old code
+if (frame->key_frame) { ... }
+
+// New code
+if (frame->flags & AV_FRAME_FLAG_KEY) { ... }
+```
+
+### Updating Packet API (FFmpeg 4.4+)
+
+**Old API (deprecated):**
+
+```c
+av_init_packet(&pkt);
+```
+
+**New API:**
+
+```c
+AVPacket *pkt = av_packet_alloc();
+// Use pkt
+av_packet_free(&pkt);
+```
+
+## Deprecation Timeline
+
+<Steps>
+  <Step title="Deprecation Announced">
+    Function/field is marked as deprecated in headers with `attribute_deprecated`
+  </Step>
+  <Step title="Warnings Period">
+    Compilation warnings appear when using deprecated APIs (typically 1-2 major versions)
+  </Step>
+  <Step title="Removal">
+    Deprecated API is removed in next major version bump
+  </Step>
+</Steps>
+
+## Checking API Versions
+
+### Runtime Version Check
+
+```c
+unsigned int version = avcodec_version();
+printf("libavcodec version: %d.%d.%d\n",
+    AV_VERSION_MAJOR(version),
+    AV_VERSION_MINOR(version),
+    AV_VERSION_MICRO(version));
+```
+
+### Compile-Time Version Check
+
+```c
+#if LIBAVCODEC_VERSION_INT >= AV_VERSION_INT(60, 0, 0)
+    // Code for FFmpeg 6.0 and later
+#else
+    // Code for older versions
+#endif
+```
+
+### Version Macros
+
+```c
+LIBAVCODEC_VERSION_MAJOR
+LIBAVCODEC_VERSION_MINOR
+LIBAVCODEC_VERSION_MICRO
+LIBAVCODEC_VERSION_INT
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Check Deprecation Warnings" icon="triangle-exclamation">
+    Always compile with warnings enabled to catch deprecated API usage
+  </Card>
+  <Card title="Test Across Versions" icon="vials">
+    Test your code with multiple FFmpeg versions
+  </Card>
+  <Card title="Use Version Checks" icon="code-branch">
+    Use preprocessor checks for version-specific code paths
+  </Card>
+  <Card title="Monitor Changelog" icon="list">
+    Regularly check API changes when updating FFmpeg
+  </Card>
+</CardGroup>
+
+## Additional Resources
+
+<CardGroup cols={2}>
+  <Card title="Source APIchanges" href="https://github.com/FFmpeg/FFmpeg/blob/master/doc/APIchanges" icon="file-code">
+    Complete API changes history
+  </Card>
+  <Card title="Architecture" href="/development/architecture" icon="diagram-project">
+    FFmpeg architecture overview
+  </Card>
+  <Card title="Migration Examples" href="https://ffmpeg.org/doxygen/trunk/examples.html" icon="code">
+    Official migration examples
+  </Card>
+  <Card title="Doxygen Docs" href="https://ffmpeg.org/doxygen/trunk/" icon="book">
+    API reference documentation
+  </Card>
+</CardGroup>

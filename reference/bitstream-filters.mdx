@@ -1,0 +1,316 @@
+---
+title: Bitstream Filters
+description: FFmpeg bitstream filters (BSFs) for stream-level modifications
+---
+
+## Overview
+
+Bitstream filters operate on encoded stream data and perform bitstream-level modifications without decoding. They are essential for format conversions, metadata manipulation, and stream transformations.
+
+## Usage
+
+Bitstream filters are applied using the `-bsf` option:
+
+```bash
+ffmpeg -i INPUT -c:v copy -bsf:v filter1[=opt1=str1:opt2=str2][,filter2] OUTPUT
+```
+
+## Common Bitstream Filters
+
+### Format Conversion Filters
+
+#### aac_adtstoasc
+
+Converts MPEG-2/4 AAC ADTS to MPEG-4 Audio Specific Configuration bitstream.
+
+**Use Case:** Required when copying AAC streams from raw ADTS or MPEG-TS to MP4, FLV, or MOV formats.
+
+```bash
+ffmpeg -i input.ts -c:a copy -bsf:a aac_adtstoasc output.mp4
+```
+
+**Note:** Auto-inserted for MP4A-LATM and MOV/MP4 formats.
+
+#### h264_mp4toannexb
+
+Converts H.264 bitstream from length-prefixed mode to start code prefixed mode (Annex B format).
+
+**Use Case:** Required for MPEG-TS streaming formats.
+
+```bash
+ffmpeg -i INPUT.mp4 -codec copy -bsf:v h264_mp4toannexb OUTPUT.ts
+```
+
+**Note:** Auto-inserted for MPEG-TS (`mpegts`) and raw H.264 (`h264`) output formats.
+
+#### hevc_mp4toannexb
+
+Converts HEVC/H.265 bitstream from MP4 format to Annex B format.
+
+```bash
+ffmpeg -i input.mp4 -c:v copy -bsf:v hevc_mp4toannexb output.ts
+```
+
+#### vvc_mp4toannexb
+
+Converts VVC/H.266 bitstream from MP4 format to Annex B format.
+
+### Metadata Filters
+
+#### av1_metadata
+
+Modifies metadata embedded in AV1 streams.
+
+**Options:**
+- `td`: Insert or remove temporal delimiter OBUs
+- `color_primaries`, `transfer_characteristics`, `matrix_coefficients`: Set color description
+- `color_range`: Set color range (`tv` for limited, `pc` for full)
+- `delete_padding`: Remove Padding OBUs
+
+```bash
+ffmpeg -i input.mkv -c:v copy -bsf:v "av1_metadata=color_range=pc" output.mkv
+```
+
+#### h264_metadata
+
+Modifies metadata in H.264 streams.
+
+**Options:**
+- `aud`: Insert/remove AUD NAL units (`pass`, `insert`, `remove`)
+- `sample_aspect_ratio`: Set SAR in VUI parameters
+- `colour_primaries`, `transfer_characteristics`, `matrix_coefficients`: Color description
+- `crop_left/right/top/bottom`: Set frame cropping offsets
+- `sei_user_data`: Insert SEI unregistered user data
+- `level`: Set level (e.g., `4.2` or `auto`)
+
+```bash
+ffmpeg -i input.mp4 -c:v copy -bsf:v "h264_metadata=level=4.2" output.mp4
+```
+
+#### h265_metadata / hevc_metadata
+
+Modifies metadata in HEVC/H.265 streams (similar options to h264_metadata).
+
+#### h266_metadata
+
+Modifies metadata in VVC/H.266 streams.
+
+### Extraction Filters
+
+#### extract_extradata
+
+Extracts in-band extradata (headers) from the bitstream.
+
+**Options:**
+- `remove`: Remove headers from bitstream after extraction
+
+**Supported Codecs:** MPEG-2, H.264, HEVC with (VPS/)SPS/PPS headers.
+
+```bash
+ffmpeg -i input.ts -c:v copy -bsf:v extract_extradata output.mp4
+```
+
+#### dump_extra
+
+Adds extradata to the beginning of filtered packets.
+
+**Options:**
+- `freq`: Which packets to filter (`k` for keyframes, `e` for all)
+
+```bash
+ffmpeg -i INPUT -map 0 -flags:v +global_header -c:v libx264 -bsf:v dump_extra out.ts
+```
+
+### Stream Processing Filters
+
+#### filter_units
+
+Removes units with specific types from the stream.
+
+**Options:**
+- `pass_types`: List of unit types to pass (all others removed)
+- `remove_types`: List of unit types to remove (all others passed)
+
+```bash
+# Remove all non-VCL NAL units from H.264
+ffmpeg -i INPUT -c:v copy -bsf:v 'filter_units=pass_types=1-5' OUTPUT
+
+# Remove AUD, SEI, and filler from H.265
+ffmpeg -i INPUT -c:v copy -bsf:v 'filter_units=remove_types=35|38-40' OUTPUT
+```
+
+#### chomp
+
+Removes zero padding at the end of packets.
+
+```bash
+ffmpeg -i input.mp4 -c:v copy -bsf:v chomp output.mp4
+```
+
+#### noise
+
+Adds random noise to packets (useful for testing error resilience).
+
+### Audio Filters
+
+#### dca_core
+
+Extracts the core from DCA/DTS streams, dropping extensions like DTS-HD.
+
+```bash
+ffmpeg -i input.mkv -c:a copy -bsf:a dca_core output.mkv
+```
+
+#### eac3_core
+
+Extracts the core from E-AC-3 streams, dropping extra channels.
+
+```bash
+ffmpeg -i input.mkv -c:a copy -bsf:a eac3_core output.mkv
+```
+
+#### truehd_core
+
+Extracts the AC-3 core from TrueHD streams.
+
+#### pcm_rechunk
+
+Rechunks PCM audio into packets of specified size.
+
+### Subtitle Filters
+
+#### eia608_to_smpte436m
+
+Converts EIA-608 closed captions to SMPTE 436M format, wrapping in CTA-708 CDP VANC packets.
+
+**Options:**
+- `line_number`: Line number for VANC packets (default: 9)
+- `wrapping_type`: SMPTE 436M wrapping type
+
+#### smpte436m_to_eia608
+
+Converts SMPTE 436M to EIA-608 format.
+
+### Specialized Filters
+
+#### dovi_rpu
+
+Manipulates Dolby Vision metadata in HEVC/AV1 bitstreams.
+
+**Options:**
+- `strip`: Strip all Dolby Vision metadata
+- `compression`: Compression level (`none`, `limited`, `extended`)
+
+```bash
+ffmpeg -i input.mkv -c:v copy -bsf:v "dovi_rpu=strip=1" output.mkv
+```
+
+#### remove_extradata
+
+Removes extradata from packets.
+
+```bash
+ffmpeg -i input.mp4 -c:v copy -bsf:v remove_extradata output.mkv
+```
+
+#### setts
+
+Sets timestamps on packets.
+
+**Options:**
+- `pts`: Set presentation timestamp
+- `dts`: Set decode timestamp
+- `duration`: Set packet duration
+
+#### trace_headers
+
+Logs information about packets and NAL units (debugging tool).
+
+#### showinfo
+
+Prints packet information to the console.
+
+### Frame Processing
+
+#### av1_frame_split
+
+Splits AV1 packets containing multiple frames.
+
+#### av1_frame_merge
+
+Merges AV1 frames into single packets.
+
+#### vp9_superframe_split
+
+Splits VP9 superframes into individual frames.
+
+#### vp9_superframe
+
+Merges VP9 frames into superframes.
+
+## Listing Available Filters
+
+To see all available bitstream filters:
+
+```bash
+ffmpeg -bsfs
+```
+
+## Chaining Filters
+
+Multiple bitstream filters can be chained:
+
+```bash
+ffmpeg -i input.mp4 -c:v copy -bsf:v "filter1,filter2,filter3" output.mkv
+```
+
+## Use Cases
+
+### Container Format Conversion
+
+When converting between containers, BSFs handle format-specific requirements:
+
+```bash
+# MP4 to MPEG-TS (auto-applies h264_mp4toannexb)
+ffmpeg -i input.mp4 -c copy output.ts
+
+# MPEG-TS to MP4 (auto-applies extract_extradata)
+ffmpeg -i input.ts -c copy output.mp4
+```
+
+### Metadata Manipulation
+
+Modify stream metadata without re-encoding:
+
+```bash
+# Set H.264 level
+ffmpeg -i input.mp4 -c:v copy -bsf:v "h264_metadata=level=auto" output.mp4
+
+# Remove all SEI messages
+ffmpeg -i input.mp4 -c:v copy -bsf:v "filter_units=remove_types=6" output.mp4
+```
+
+### Audio Stream Compatibility
+
+```bash
+# Extract DTS core for wider compatibility
+ffmpeg -i input.mkv -c:a copy -bsf:a dca_core output.mkv
+
+# Convert AAC for MP4 container
+ffmpeg -i input.ts -c:a copy -bsf:a aac_adtstoasc output.mp4
+```
+
+## Performance Considerations
+
+- BSFs operate on compressed data (no decode/encode)
+- Minimal CPU overhead
+- Stream copy speed (limited by I/O, not processing)
+- Many filters are auto-inserted when needed
+
+## Source Code Location
+
+BSF implementations: `libavcodec/bsf/`
+
+Key files:
+- `/home/daytona/workspace/source/libavcodec/bsf/*.c` - Individual BSF implementations
+- `/home/daytona/workspace/source/doc/bitstream_filters.texi` - Official documentation

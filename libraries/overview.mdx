@@ -1,0 +1,173 @@
+---
+title: Core Libraries Overview
+description: FFmpeg's comprehensive library architecture for multimedia processing
+---
+
+FFmpeg is a collection of powerful libraries that work together to process multimedia content such as audio, video, subtitles, and related metadata.
+
+## Library Architecture
+
+<CardGroup cols={2}>
+  <Card title="libavcodec" icon="binary" href="/libraries/libavcodec">
+    Codec library providing implementation of a wide range of audio and video codecs for encoding and decoding
+  </Card>
+  
+  <Card title="libavformat" icon="file-code" href="/libraries/libavformat">
+    Format library implementing streaming protocols, container formats, and basic I/O access
+  </Card>
+  
+  <Card title="libavutil" icon="wrench" href="/libraries/libavutil">
+    Utilities library including hashers, decompressors, and miscellaneous utility functions
+  </Card>
+  
+  <Card title="libavfilter" icon="filter" href="/libraries/libavfilter">
+    Filter library providing means to alter decoded audio and video through a directed graph of connected filters
+  </Card>
+  
+  <Card title="libavdevice" icon="desktop" href="/libraries/libavdevice">
+    Device library providing an abstraction to access capture and playback devices
+  </Card>
+  
+  <Card title="libswresample" icon="waveform" href="/libraries/libswresample">
+    Audio resampling library implementing audio mixing and resampling routines
+  </Card>
+  
+  <Card title="libswscale" icon="image" href="/libraries/libswscale">
+    Video scaling library implementing color conversion and scaling routines
+  </Card>
+  
+  <Card title="Integration" icon="puzzle-piece" href="/libraries/overview#integration">
+    Learn how these libraries work together in multimedia applications
+  </Card>
+</CardGroup>
+
+## How Libraries Work Together
+
+The FFmpeg libraries are designed to work together in a modular pipeline:
+
+```mermaid
+graph LR
+    A[Input File] --> B[libavformat<br/>Demux]
+    B --> C[libavcodec<br/>Decode]
+    C --> D[libavfilter<br/>Process]
+    D --> E[libavcodec<br/>Encode]
+    E --> F[libavformat<br/>Mux]
+    F --> G[Output File]
+    
+    H[libavutil] -.-> B
+    H -.-> C
+    H -.-> D
+    H -.-> E
+    H -.-> F
+    
+    I[libswresample] -.-> D
+    J[libswscale] -.-> D
+```
+
+### Typical Processing Flow
+
+1. **libavformat** reads the input file and demuxes it into streams
+2. **libavcodec** decodes compressed streams into raw frames
+3. **libswscale** or **libswresample** convert formats if needed
+4. **libavfilter** processes frames (optional)
+5. **libavcodec** encodes frames back to compressed format
+6. **libavformat** muxes streams into output container
+7. **libavutil** provides common utilities throughout
+
+## Core Concepts
+
+### Data Structures
+
+<AccordionGroup>
+  <Accordion title="AVFrame">
+    Represents a single frame of audio or video data. Contains raw, uncompressed data along with metadata like timestamps, dimensions, and format information.
+  </Accordion>
+  
+  <Accordion title="AVPacket">
+    Represents a compressed packet of data from a codec. Packets are the output of encoding or the input to decoding.
+  </Accordion>
+  
+  <Accordion title="AVCodecContext">
+    Holds the configuration and state for an encoder or decoder. Contains parameters like bitrate, resolution, sample rate, etc.
+  </Accordion>
+  
+  <Accordion title="AVFormatContext">
+    Represents a media file or stream. Contains information about the container format, streams, metadata, and I/O context.
+  </Accordion>
+</AccordionGroup>
+
+### Memory Management
+
+FFmpeg uses reference counting for efficient memory management:
+
+- **AVFrame** and **AVPacket** use reference counting
+- Use `av_frame_alloc()` / `av_frame_free()` for frames
+- Use `av_packet_alloc()` / `av_packet_free()` for packets
+- Reference counting prevents unnecessary data copies
+
+## Getting Started
+
+### Basic Initialization
+
+```c
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/avutil.h>
+
+int main() {
+    // No initialization needed - libraries are ready to use
+    
+    // Check versions
+    printf("avcodec version: %s\n", avcodec_configuration());
+    printf("avformat version: %s\n", avformat_configuration());
+    printf("avutil version: %s\n", av_version_info());
+    
+    return 0;
+}
+```
+
+### Compilation
+
+Link against the libraries you need:
+
+```bash
+gcc -o myapp myapp.c -lavformat -lavcodec -lavutil -lswscale -lswresample
+```
+
+## Version and Compatibility
+
+Each library maintains its own version number with semantic versioning:
+
+- **Major version**: Incremented for backward-incompatible API changes
+- **Minor version**: Incremented for new features
+- **Micro version**: Incremented for bug fixes
+
+Check versions at runtime:
+
+```c
+unsigned int version = avcodec_version();
+printf("libavcodec: %d.%d.%d\n", 
+       version >> 16, 
+       (version >> 8) & 0xFF, 
+       version & 0xFF);
+```
+
+## License
+
+FFmpeg libraries are primarily licensed under LGPL 2.1+, with optional components under GPL. Refer to the LICENSE file for detailed information.
+
+## Next Steps
+
+<CardGroup cols={3}>
+  <Card title="Encoding/Decoding" icon="code" href="/libraries/libavcodec">
+    Learn about codec operations
+  </Card>
+  
+  <Card title="File I/O" icon="folder-open" href="/libraries/libavformat">
+    Work with media files
+  </Card>
+  
+  <Card title="Filtering" icon="filter" href="/libraries/libavfilter">
+    Process audio and video
+  </Card>
+</CardGroup>

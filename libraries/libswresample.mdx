@@ -1,0 +1,731 @@
+---
+title: libswresample
+description: Audio resampling, format conversion, and mixing library
+---
+
+libswresample implements audio resampling, sample format conversion, and channel mixing routines. It handles the conversion of audio data between different sample rates, sample formats, and channel layouts efficiently.
+
+## Purpose and Capabilities
+
+libswresample provides:
+
+- **Sample Rate Conversion**: Resample audio to different sample rates
+- **Format Conversion**: Convert between sample formats (16-bit, float, etc.)
+- **Channel Layout Mixing**: Downmix/upmix channel configurations
+- **Planar/Packed Conversion**: Convert between planar and packed audio formats
+- **Dithering**: Multiple dithering algorithms to reduce quantization noise
+- **Delay Compensation**: Handle sample rate conversion latency
+
+## Key Concepts
+
+### SwrContext
+
+The main structure for audio resampling operations.
+
+```c
+typedef struct SwrContext SwrContext;
+```
+
+All operations are performed through a SwrContext which maintains:
+- Input/output audio parameters
+- Conversion state and buffers
+- Quality settings
+- Internal resampling buffers
+
+### Conversion Parameters
+
+Key parameters for audio conversion:
+
+- **Sample Rate**: Samples per second (e.g., 44100, 48000)
+- **Sample Format**: Data type (S16, FLT, FLTP, etc.)
+- **Channel Layout**: Speaker configuration (stereo, 5.1, 7.1, etc.)
+
+## Core Functions
+
+### Context Management
+
+#### swr_alloc()
+
+Allocates a SwrContext.
+
+```c
+SwrContext *swr_alloc(void);
+```
+
+**Returns:** Allocated context or NULL on failure
+
+**Example:**
+```c
+SwrContext *swr = swr_alloc();
+if (!swr) {
+    fprintf(stderr, "Cannot allocate SwrContext\n");
+    return -1;
+}
+```
+
+#### swr_alloc_set_opts2()
+
+Allocates and configures a SwrContext.
+
+```c
+int swr_alloc_set_opts2(SwrContext **ps,
+                       const AVChannelLayout *out_ch_layout,
+                       enum AVSampleFormat out_sample_fmt,
+                       int out_sample_rate,
+                       const AVChannelLayout *in_ch_layout,
+                       enum AVSampleFormat in_sample_fmt,
+                       int in_sample_rate,
+                       int log_offset,
+                       void *log_ctx);
+```
+
+**Parameters:**
+- `ps`: Pointer to SwrContext pointer (allocated if NULL)
+- `out_ch_layout`: Output channel layout
+- `out_sample_fmt`: Output sample format
+- `out_sample_rate`: Output sample rate
+- `in_ch_layout`: Input channel layout
+- `in_sample_fmt`: Input sample format
+- `in_sample_rate`: Input sample rate
+- `log_offset`: Logging offset
+- `log_ctx`: Logging context
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+SwrContext *swr = NULL;
+AVChannelLayout in_layout = AV_CHANNEL_LAYOUT_5POINT1;
+AVChannelLayout out_layout = AV_CHANNEL_LAYOUT_STEREO;
+
+int ret = swr_alloc_set_opts2(&swr,
+                             &out_layout,
+                             AV_SAMPLE_FMT_S16,
+                             44100,
+                             &in_layout,
+                             AV_SAMPLE_FMT_FLTP,
+                             48000,
+                             0, NULL);
+if (ret < 0) {
+    fprintf(stderr, "Failed to allocate SwrContext\n");
+    return ret;
+}
+```
+
+#### swr_init()
+
+Initializes the resampler.
+
+```c
+int swr_init(SwrContext *s);
+```
+
+**Parameters:**
+- `s`: SwrContext to initialize
+
+**Returns:** 0 on success, negative error code on failure
+
+**Note:** Must be called after setting all options and before conversion.
+
+**Example:**
+```c
+if (swr_init(swr) < 0) {
+    fprintf(stderr, "Failed to initialize resampler\n");
+    swr_free(&swr);
+    return -1;
+}
+```
+
+#### swr_is_initialized()
+
+Checks if the context is initialized.
+
+```c
+int swr_is_initialized(SwrContext *s);
+```
+
+**Returns:** 1 if initialized, 0 otherwise
+
+#### swr_free()
+
+Frees the SwrContext and everything associated with it.
+
+```c
+void swr_free(SwrContext **s);
+```
+
+**Example:**
+```c
+swr_free(&swr); // swr is set to NULL
+```
+
+### Audio Conversion
+
+#### swr_convert()
+
+Converts audio samples.
+
+```c
+int swr_convert(SwrContext *s, 
+               uint8_t **out, int out_count,
+               const uint8_t **in, int in_count);
+```
+
+**Parameters:**
+- `s`: SwrContext
+- `out`: Output buffer (array of pointers for planar formats)
+- `out_count`: Number of samples available in output buffer per channel
+- `in`: Input buffer (NULL for flushing)
+- `in_count`: Number of input samples per channel (0 for flushing)
+
+**Returns:** Number of samples output per channel, negative on error
+
+**Example:**
+```c
+uint8_t **input_data;  // Input samples
+int in_samples = 1024;
+
+// Allocate output buffer
+int out_samples = av_rescale_rnd(in_samples, 44100, 48000, AV_ROUND_UP);
+uint8_t *output_data;
+int linesize;
+av_samples_alloc(&output_data, &linesize, 2, out_samples,
+                AV_SAMPLE_FMT_S16, 0);
+
+// Convert
+int converted = swr_convert(swr, &output_data, out_samples,
+                           (const uint8_t **)input_data, in_samples);
+if (converted < 0) {
+    fprintf(stderr, "Error converting audio\n");
+}
+
+printf("Converted %d samples\n", converted);
+av_freep(&output_data);
+```
+
+#### swr_convert_frame()
+
+Converts AVFrame audio samples.
+
+```c
+int swr_convert_frame(SwrContext *swr,
+                     AVFrame *output,
+                     const AVFrame *input);
+```
+
+**Parameters:**
+- `swr`: SwrContext
+- `output`: Output frame (NULL to flush, allocated if empty)
+- `input`: Input frame (NULL to flush)
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+AVFrame *input_frame = av_frame_alloc();
+AVFrame *output_frame = av_frame_alloc();
+
+// Configure output frame
+output_frame->format = AV_SAMPLE_FMT_S16;
+av_channel_layout_copy(&output_frame->ch_layout, 
+                      &(AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO);
+output_frame->sample_rate = 44100;
+
+// Convert
+int ret = swr_convert_frame(swr, output_frame, input_frame);
+if (ret < 0) {
+    fprintf(stderr, "Error converting frame\n");
+}
+
+av_frame_free(&input_frame);
+av_frame_free(&output_frame);
+```
+
+### Utility Functions
+
+#### swr_get_delay()
+
+Gets the delay the resampler introduces.
+
+```c
+int64_t swr_get_delay(SwrContext *s, int64_t base);
+```
+
+**Parameters:**
+- `s`: SwrContext
+- `base`: Timebase for the returned delay
+
+**Returns:** Delay in 1/base units
+
+**Example:**
+```c
+// Get delay in input sample rate units
+int64_t delay = swr_get_delay(swr, 48000);
+printf("Resampler delay: %ld samples\n", delay);
+
+// Calculate output samples needed
+int64_t total_samples = delay + input_samples;
+int out_samples = av_rescale_rnd(total_samples, 44100, 48000, AV_ROUND_UP);
+```
+
+#### swr_get_out_samples()
+
+Calculates the number of output samples for a given number of input samples.
+
+```c
+int swr_get_out_samples(SwrContext *s, int in_samples);
+```
+
+**Parameters:**
+- `s`: SwrContext
+- `in_samples`: Number of input samples
+
+**Returns:** Number of output samples
+
+**Example:**
+```c
+int in_samples = 1024;
+int out_samples = swr_get_out_samples(swr, in_samples);
+printf("Input: %d samples -> Output: %d samples\n", in_samples, out_samples);
+```
+
+#### swr_next_pts()
+
+Converts the next input timestamp to the output timestamp.
+
+```c
+int64_t swr_next_pts(SwrContext *s, int64_t pts);
+```
+
+**Parameters:**
+- `s`: SwrContext
+- `pts`: Input timestamp
+
+**Returns:** Output timestamp
+
+#### swr_set_compensation()
+
+Sets compensation for sample rate drift.
+
+```c
+int swr_set_compensation(SwrContext *s, int sample_delta, 
+                        int compensation_distance);
+```
+
+**Parameters:**
+- `s`: SwrContext
+- `sample_delta`: Difference between desired and actual output
+- `compensation_distance`: Distance over which to apply compensation
+
+**Returns:** 0 on success, negative error code on failure
+
+### Advanced Functions
+
+#### swr_build_matrix2()
+
+Builds a custom mixing matrix.
+
+```c
+int swr_build_matrix2(const AVChannelLayout *in_layout,
+                     const AVChannelLayout *out_layout,
+                     double center_mix_level,
+                     double surround_mix_level,
+                     double lfe_mix_level,
+                     double maxval,
+                     double rematrix_volume,
+                     double *matrix,
+                     ptrdiff_t stride,
+                     enum AVMatrixEncoding matrix_encoding,
+                     void *log_context);
+```
+
+#### swr_set_matrix()
+
+Sets a custom channel mixing matrix.
+
+```c
+int swr_set_matrix(SwrContext *s, const double *matrix, int stride);
+```
+
+**Example:**
+```c
+// Custom stereo to 5.1 upmixing matrix
+double matrix[6][2] = {
+    {0.5, 0.0},  // Front left
+    {0.0, 0.5},  // Front right
+    {0.5, 0.5},  // Center
+    {0.0, 0.0},  // LFE
+    {0.3, 0.0},  // Surround left
+    {0.0, 0.3},  // Surround right
+};
+
+swr_set_matrix(swr, (const double *)matrix, 2);
+```
+
+#### swr_drop_output()
+
+Drops output samples.
+
+```c
+int swr_drop_output(SwrContext *s, int count);
+```
+
+#### swr_inject_silence()
+
+Injects silence into the resampler.
+
+```c
+int swr_inject_silence(SwrContext *s, int count);
+```
+
+## Configuration Options
+
+Options can be set using the AVOptions API:
+
+```c
+av_opt_set_int(swr, "in_sample_rate", 48000, 0);
+av_opt_set_int(swr, "out_sample_rate", 44100, 0);
+av_opt_set_sample_fmt(swr, "in_sample_fmt", AV_SAMPLE_FMT_FLTP, 0);
+av_opt_set_sample_fmt(swr, "out_sample_fmt", AV_SAMPLE_FMT_S16, 0);
+av_opt_set_chlayout(swr, "in_chlayout", 
+                   &(AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO, 0);
+av_opt_set_chlayout(swr, "out_chlayout", 
+                   &(AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO, 0);
+```
+
+### Common Options
+
+| Option | Description | Values |
+|--------|-------------|--------|
+| `in_sample_rate` | Input sample rate | Integer (Hz) |
+| `out_sample_rate` | Output sample rate | Integer (Hz) |
+| `in_sample_fmt` | Input sample format | AVSampleFormat |
+| `out_sample_fmt` | Output sample format | AVSampleFormat |
+| `in_chlayout` | Input channel layout | AVChannelLayout |
+| `out_chlayout` | Output channel layout | AVChannelLayout |
+| `dither_method` | Dithering algorithm | See dither types |
+| `resampler` | Resampling engine | soxr, swr |
+
+### Dithering Types
+
+```c
+enum SwrDitherType {
+    SWR_DITHER_NONE = 0,        // No dithering
+    SWR_DITHER_RECTANGULAR,     // Rectangular dither
+    SWR_DITHER_TRIANGULAR,      // Triangular dither
+    SWR_DITHER_TRIANGULAR_HIGHPASS, // High-pass triangular
+    SWR_DITHER_NS,              // Noise shaping dither
+};
+```
+
+**Example:**
+```c
+av_opt_set_int(swr, "dither_method", SWR_DITHER_TRIANGULAR, 0);
+```
+
+## Usage Patterns
+
+### Simple Resampling
+
+```c
+#include <libswresample/swresample.h>
+#include <libavutil/channel_layout.h>
+#include <libavutil/samplefmt.h>
+
+int resample_audio(uint8_t **input_data, int input_samples,
+                   uint8_t ***output_data, int *output_samples) {
+    SwrContext *swr = NULL;
+    int ret;
+
+    // Configure resampler: 48kHz -> 44.1kHz, stereo, float to s16
+    AVChannelLayout ch_layout = AV_CHANNEL_LAYOUT_STEREO;
+    ret = swr_alloc_set_opts2(&swr,
+                             &ch_layout,
+                             AV_SAMPLE_FMT_S16,
+                             44100,
+                             &ch_layout,
+                             AV_SAMPLE_FMT_FLTP,
+                             48000,
+                             0, NULL);
+    if (ret < 0) {
+        fprintf(stderr, "Failed to allocate resampler\n");
+        return ret;
+    }
+
+    // Initialize
+    if ((ret = swr_init(swr)) < 0) {
+        fprintf(stderr, "Failed to initialize resampler\n");
+        swr_free(&swr);
+        return ret;
+    }
+
+    // Calculate output buffer size
+    int64_t delay = swr_get_delay(swr, 48000);
+    *output_samples = av_rescale_rnd(delay + input_samples, 
+                                     44100, 48000, AV_ROUND_UP);
+
+    // Allocate output buffer
+    ret = av_samples_alloc_array_and_samples(output_data, NULL, 2,
+                                            *output_samples,
+                                            AV_SAMPLE_FMT_S16, 0);
+    if (ret < 0) {
+        fprintf(stderr, "Failed to allocate output buffer\n");
+        swr_free(&swr);
+        return ret;
+    }
+
+    // Convert
+    int converted = swr_convert(swr, *output_data, *output_samples,
+                               (const uint8_t **)input_data, input_samples);
+    if (converted < 0) {
+        fprintf(stderr, "Conversion failed\n");
+        av_freep(&(*output_data)[0]);
+        av_freep(output_data);
+        swr_free(&swr);
+        return converted;
+    }
+
+    *output_samples = converted;
+
+    // Cleanup
+    swr_free(&swr);
+    return 0;
+}
+```
+
+### Streaming Conversion
+
+```c
+int streaming_resample() {
+    SwrContext *swr = NULL;
+    AVChannelLayout ch_layout = AV_CHANNEL_LAYOUT_STEREO;
+    
+    // Setup
+    swr_alloc_set_opts2(&swr, &ch_layout, AV_SAMPLE_FMT_S16, 44100,
+                       &ch_layout, AV_SAMPLE_FMT_FLTP, 48000, 0, NULL);
+    swr_init(swr);
+
+    // Allocate output buffer (reused across calls)
+    int max_out_samples = 2048;
+    uint8_t *output;
+    av_samples_alloc(&output, NULL, 2, max_out_samples,
+                    AV_SAMPLE_FMT_S16, 0);
+
+    // Process chunks
+    while (get_audio_chunk(&input_data, &input_samples)) {
+        // Get required output buffer size
+        int out_samples = swr_get_out_samples(swr, input_samples);
+        
+        if (out_samples > max_out_samples) {
+            // Reallocate if needed
+            av_freep(&output);
+            max_out_samples = out_samples;
+            av_samples_alloc(&output, NULL, 2, max_out_samples,
+                           AV_SAMPLE_FMT_S16, 0);
+        }
+
+        // Convert chunk
+        int converted = swr_convert(swr, &output, out_samples,
+                                   (const uint8_t **)input_data, 
+                                   input_samples);
+        
+        if (converted > 0) {
+            // Process converted audio
+            write_audio(output, converted);
+        }
+    }
+
+    // Flush remaining samples
+    while (1) {
+        int converted = swr_convert(swr, &output, max_out_samples,
+                                   NULL, 0);
+        if (converted <= 0)
+            break;
+        
+        write_audio(output, converted);
+    }
+
+    av_freep(&output);
+    swr_free(&swr);
+    return 0;
+}
+```
+
+### Channel Layout Conversion
+
+```c
+int convert_5_1_to_stereo(AVFrame *input_frame) {
+    SwrContext *swr = NULL;
+    AVChannelLayout in_layout = AV_CHANNEL_LAYOUT_5POINT1;
+    AVChannelLayout out_layout = AV_CHANNEL_LAYOUT_STEREO;
+    
+    // Downmix 5.1 to stereo
+    int ret = swr_alloc_set_opts2(&swr,
+                                 &out_layout,
+                                 AV_SAMPLE_FMT_FLTP,
+                                 48000,
+                                 &in_layout,
+                                 AV_SAMPLE_FMT_FLTP,
+                                 48000,
+                                 0, NULL);
+    if (ret < 0)
+        return ret;
+
+    // Optional: Set custom mix levels
+    av_opt_set_double(swr, "center_mix_level", 0.707, 0);
+    av_opt_set_double(swr, "surround_mix_level", 0.707, 0);
+    av_opt_set_double(swr, "lfe_mix_level", 1.0, 0);
+
+    if ((ret = swr_init(swr)) < 0) {
+        swr_free(&swr);
+        return ret;
+    }
+
+    // Convert using AVFrame
+    AVFrame *output_frame = av_frame_alloc();
+    output_frame->format = AV_SAMPLE_FMT_FLTP;
+    av_channel_layout_copy(&output_frame->ch_layout, &out_layout);
+    output_frame->sample_rate = 48000;
+
+    ret = swr_convert_frame(swr, output_frame, input_frame);
+    if (ret < 0) {
+        av_frame_free(&output_frame);
+        swr_free(&swr);
+        return ret;
+    }
+
+    // Use output_frame...
+    printf("Downmixed to stereo: %d samples\n", output_frame->nb_samples);
+
+    av_frame_free(&output_frame);
+    swr_free(&swr);
+    return 0;
+}
+```
+
+## Sample Formats
+
+Common audio sample formats:
+
+| Format | Description | Bits | Packed/Planar |
+|--------|-------------|------|---------------|
+| AV_SAMPLE_FMT_U8 | Unsigned 8-bit | 8 | Packed |
+| AV_SAMPLE_FMT_S16 | Signed 16-bit | 16 | Packed |
+| AV_SAMPLE_FMT_S32 | Signed 32-bit | 32 | Packed |
+| AV_SAMPLE_FMT_FLT | Float | 32 | Packed |
+| AV_SAMPLE_FMT_DBL | Double | 64 | Packed |
+| AV_SAMPLE_FMT_U8P | Unsigned 8-bit | 8 | Planar |
+| AV_SAMPLE_FMT_S16P | Signed 16-bit | 16 | Planar |
+| AV_SAMPLE_FMT_S32P | Signed 32-bit | 32 | Planar |
+| AV_SAMPLE_FMT_FLTP | Float | 32 | Planar |
+| AV_SAMPLE_FMT_DBLP | Double | 64 | Planar |
+
+<Note>
+Planar formats store each channel in a separate array, while packed formats interleave all channels in a single array.
+</Note>
+
+## Performance Considerations
+
+<AccordionGroup>
+  <Accordion title="Buffer Reuse">
+    Reuse output buffers across multiple conversion calls to reduce allocation overhead. Reallocate only when needed.
+  </Accordion>
+  
+  <Accordion title="Batch Processing">
+    Process audio in larger chunks (1024-4096 samples) for better performance, but be aware of latency requirements.
+  </Accordion>
+  
+  <Accordion title="Format Selection">
+    Converting between similar formats is faster. Avoid unnecessary conversions by matching formats when possible.
+  </Accordion>
+  
+  <Accordion title="Quality vs Speed">
+    Use appropriate resampler quality settings. Higher quality increases CPU usage but improves audio quality.
+  </Accordion>
+</AccordionGroup>
+
+## Common Use Cases
+
+### Normalizing Audio Format
+
+```c
+// Convert any audio to 48kHz stereo float for processing
+SwrContext *normalize_audio(AVCodecContext *dec_ctx) {
+    SwrContext *swr = NULL;
+    AVChannelLayout out_layout = AV_CHANNEL_LAYOUT_STEREO;
+    
+    swr_alloc_set_opts2(&swr,
+                       &out_layout,
+                       AV_SAMPLE_FMT_FLTP,
+                       48000,
+                       &dec_ctx->ch_layout,
+                       dec_ctx->sample_fmt,
+                       dec_ctx->sample_rate,
+                       0, NULL);
+    swr_init(swr);
+    return swr;
+}
+```
+
+### Audio Mixing
+
+```c
+// Mix two audio streams with different sample rates
+int mix_audio_streams(AVFrame *frame1, AVFrame *frame2) {
+    SwrContext *swr1 = NULL, *swr2 = NULL;
+    AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
+    
+    // Normalize both to same format
+    swr_alloc_set_opts2(&swr1, &stereo, AV_SAMPLE_FMT_FLTP, 48000,
+                       &frame1->ch_layout, frame1->format, 
+                       frame1->sample_rate, 0, NULL);
+    swr_init(swr1);
+    
+    swr_alloc_set_opts2(&swr2, &stereo, AV_SAMPLE_FMT_FLTP, 48000,
+                       &frame2->ch_layout, frame2->format,
+                       frame2->sample_rate, 0, NULL);
+    swr_init(swr2);
+    
+    // Convert both streams
+    AVFrame *norm1 = av_frame_alloc();
+    AVFrame *norm2 = av_frame_alloc();
+    
+    swr_convert_frame(swr1, norm1, frame1);
+    swr_convert_frame(swr2, norm2, frame2);
+    
+    // Now both are in same format and can be mixed
+    // ... mixing code ...
+    
+    av_frame_free(&norm1);
+    av_frame_free(&norm2);
+    swr_free(&swr1);
+    swr_free(&swr2);
+    return 0;
+}
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Always Flush">
+    Call `swr_convert()` with NULL input and 0 count at the end to flush remaining samples from the resampler.
+  </Accordion>
+  
+  <Accordion title="Check Buffer Size">
+    Use `swr_get_out_samples()` or calculate with `av_rescale_rnd()` to ensure output buffer is large enough.
+  </Accordion>
+  
+  <Accordion title="Handle Delay">
+    Account for resampler delay with `swr_get_delay()` when calculating timestamps.
+  </Accordion>
+  
+  <Accordion title="Initialize Before Use">
+    Always call `swr_init()` after configuration and check return value before converting.
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [libavcodec](/libraries/libavcodec) - Audio encoding/decoding
+- [libavfilter](/libraries/libavfilter) - Audio filtering (includes resampling)
+- [libavutil](/libraries/libavutil) - AVFrame and sample format utilities

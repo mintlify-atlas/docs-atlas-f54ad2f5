@@ -1,0 +1,440 @@
+---
+title: 'ffprobe'
+description: 'Media analysis and inspection tool'
+---
+
+## Overview
+
+`ffprobe` is a command-line tool for analyzing and inspecting multimedia streams. It can extract detailed information about media containers, codecs, streams, and metadata without performing any decoding or transcoding.
+
+<Note>
+ffprobe is described as a "simple media prober based on the FFmpeg libraries" and was first released in 2007.
+</Note>
+
+## Basic Syntax
+
+```bash
+ffprobe [options] input_url
+```
+
+## Common Options
+
+<ParamField path="input_url" type="string" required>
+  Input file or URL to analyze
+</ParamField>
+
+<ParamField path="-v" type="string">
+  Set logging level
+  
+  **Values:** `quiet`, `panic`, `fatal`, `error`, `warning`, `info`, `verbose`, `debug`, `trace`
+  
+  **Common:** `-v quiet` to suppress FFmpeg banner
+</ParamField>
+
+<ParamField path="-hide_banner" type="boolean">
+  Hide FFmpeg banner (cleaner output)
+</ParamField>
+
+## Information Display Options
+
+<ParamField path="-show_format" type="boolean">
+  Show container format information
+  
+  Displays container details like duration, bitrate, format name, and tags
+</ParamField>
+
+<ParamField path="-show_streams" type="boolean">
+  Show stream information
+  
+  Displays details about each stream including codec, resolution, framerate, and bitrate
+</ParamField>
+
+<ParamField path="-show_programs" type="boolean">
+  Show program information
+  
+  Displays information about programs in the container
+</ParamField>
+
+<ParamField path="-show_chapters" type="boolean">
+  Show chapter information
+  
+  Lists chapters with their timestamps and metadata
+</ParamField>
+
+<ParamField path="-show_packets" type="boolean">
+  Show packet information
+  
+  Displays detailed information about each packet (can be verbose)
+</ParamField>
+
+<ParamField path="-show_frames" type="boolean">
+  Show frame information
+  
+  Displays information about each decoded frame
+</ParamField>
+
+<ParamField path="-show_stream_groups" type="boolean">
+  Show stream group information
+</ParamField>
+
+<ParamField path="-show_data" type="boolean">
+  Show packet/frame data payload
+</ParamField>
+
+<ParamField path="-show_error" type="boolean">
+  Show probing error information
+</ParamField>
+
+## Output Format Options
+
+ffprobe supports multiple output formats for easy parsing and integration:
+
+<ParamField path="-of" type="string">
+  Set output format (alias: `-print_format`)
+  
+  **Values:**
+  - `default` - Default format
+  - `compact` - Compact output
+  - `csv` - CSV format
+  - `flat` - Flat format  
+  - `ini` - INI format
+  - `json` - JSON format
+  - `xml` - XML format
+</ParamField>
+
+### JSON Output
+
+```bash
+ffprobe -v quiet -print_format json -show_format -show_streams input.mp4
+```
+
+<CodeGroup>
+```json Sample Output
+{
+  "format": {
+    "filename": "input.mp4",
+    "nb_streams": 2,
+    "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+    "duration": "120.000000",
+    "size": "5242880",
+    "bit_rate": "349525"
+  },
+  "streams": [
+    {
+      "index": 0,
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "r_frame_rate": "30/1",
+      "avg_frame_rate": "30/1"
+    },
+    {
+      "index": 1,
+      "codec_name": "aac",
+      "codec_type": "audio",
+      "sample_rate": "48000",
+      "channels": 2,
+      "channel_layout": "stereo"
+    }
+  ]
+}
+```
+</CodeGroup>
+
+### XML Output
+
+```bash
+ffprobe -v quiet -print_format xml -show_format -show_streams input.mp4
+```
+
+### CSV Output
+
+```bash
+ffprobe -v quiet -print_format csv -show_streams input.mp4
+```
+
+## Stream Selection
+
+<ParamField path="-select_streams" type="string">
+  Select specific streams to analyze
+  
+  **Examples:**
+  - `v:0` - First video stream
+  - `a:0` - First audio stream
+  - `v` - All video streams
+  - `a` - All audio streams
+</ParamField>
+
+## Frame/Packet Analysis
+
+<ParamField path="-read_intervals" type="string">
+  Read only specified intervals
+  
+  **Format:** `[START][%[END]]`
+  
+  **Example:** `-read_intervals "%+30"` (first 30 seconds)
+</ParamField>
+
+<ParamField path="-count_frames" type="boolean">
+  Count the number of frames per stream
+</ParamField>
+
+<ParamField path="-count_packets" type="boolean">
+  Count the number of packets per stream
+</ParamField>
+
+<ParamField path="-show_entries" type="string">
+  Show only specified entries
+  
+  **Example:** `-show_entries stream=width,height,codec_name`
+</ParamField>
+
+## Real-World Examples
+
+### Basic Media Information
+
+```bash
+ffprobe -v quiet -hide_banner -show_format -show_streams input.mp4
+```
+
+### JSON Output for Parsing
+
+```bash
+ffprobe -v quiet -print_format json -show_format -show_streams input.mp4
+```
+
+### Get Video Duration
+
+```bash
+ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 input.mp4
+```
+
+<Tip>
+This returns just the duration value in seconds, perfect for scripting.
+</Tip>
+
+### Get Video Resolution
+
+```bash
+ffprobe -v quiet -select_streams v:0 -show_entries stream=width,height -of csv=p=0 input.mp4
+```
+
+### Get Audio Information
+
+```bash
+ffprobe -v quiet -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of json input.mp4
+```
+
+### Get Video Bitrate
+
+```bash
+ffprobe -v quiet -select_streams v:0 -show_entries stream=bit_rate -of default=noprint_wrappers=1:nokey=1 input.mp4
+```
+
+### Get Framerate
+
+```bash
+ffprobe -v quiet -select_streams v:0 -show_entries stream=r_frame_rate -of default=noprint_wrappers=1:nokey=1 input.mp4
+```
+
+### Count Total Frames
+
+```bash
+ffprobe -v quiet -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 input.mp4
+```
+
+### Check for Specific Codec
+
+```bash
+ffprobe -v quiet -select_streams v:0 -show_entries stream=codec_name -of default=nw=1:nk=1 input.mp4
+```
+
+### Analyze Packets (First 100)
+
+```bash
+ffprobe -v quiet -read_intervals "%+#100" -show_packets input.mp4
+```
+
+### Get All Metadata
+
+```bash
+ffprobe -v quiet -show_entries format_tags -of json input.mp4
+```
+
+### Pretty Print Stream Info
+
+```bash
+ffprobe -v quiet -show_streams -of flat input.mp4
+```
+
+## Advanced Usage
+
+### Custom Entry Selection
+
+```bash
+ffprobe -v quiet -show_entries \
+  stream=index,codec_name,codec_type,width,height,duration \
+  -of json input.mp4
+```
+
+### Multiple Formats
+
+```bash
+ffprobe -v quiet \
+  -show_format \
+  -show_streams \
+  -show_chapters \
+  -of json input.mp4
+```
+
+### Stream Groups Analysis
+
+```bash
+ffprobe -v quiet -show_stream_groups -of json input.mp4
+```
+
+### Detailed Frame Analysis
+
+```bash
+ffprobe -v quiet \
+  -show_frames \
+  -select_streams v:0 \
+  -read_intervals "%+10" \
+  -of json input.mp4
+```
+
+## Output Format Customization
+
+You can customize the output format with additional options:
+
+<ParamField path="noprint_wrappers" type="boolean">
+  Don't print wrapper elements
+  
+  **Example:** `-of default=noprint_wrappers=1`
+</ParamField>
+
+<ParamField path="nokey" type="boolean">
+  Don't print key names
+  
+  **Example:** `-of default=nokey=1`
+</ParamField>
+
+### Example: Clean Duration Output
+
+```bash
+ffprobe -v quiet \
+  -show_entries format=duration \
+  -of default=noprint_wrappers=1:nokey=1 \
+  input.mp4
+```
+
+Output: `120.000000`
+
+## Scripting Examples
+
+### Bash Script: Get Video Info
+
+```bash
+#!/bin/bash
+
+FILE="$1"
+
+# Get duration
+DURATION=$(ffprobe -v quiet -show_entries format=duration \
+  -of default=noprint_wrappers=1:nokey=1 "$FILE")
+
+# Get resolution
+RESOLUTION=$(ffprobe -v quiet -select_streams v:0 \
+  -show_entries stream=width,height -of csv=p=0 "$FILE")
+
+# Get codec
+CODEC=$(ffprobe -v quiet -select_streams v:0 \
+  -show_entries stream=codec_name -of default=nw=1:nk=1 "$FILE")
+
+echo "File: $FILE"
+echo "Duration: $DURATION seconds"
+echo "Resolution: $RESOLUTION"
+echo "Codec: $CODEC"
+```
+
+### Python Script: Parse JSON Output
+
+```python
+import json
+import subprocess
+
+def get_media_info(filename):
+    cmd = [
+        'ffprobe',
+        '-v', 'quiet',
+        '-print_format', 'json',
+        '-show_format',
+        '-show_streams',
+        filename
+    ]
+    
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    return json.loads(result.stdout)
+
+info = get_media_info('input.mp4')
+print(f"Duration: {info['format']['duration']}")
+print(f"Video codec: {info['streams'][0]['codec_name']}")
+```
+
+## Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Media Validation" icon="check-circle">
+    Verify media files meet specific requirements (codec, resolution, bitrate)
+  </Card>
+  
+  <Card title="Metadata Extraction" icon="tag">
+    Extract tags, duration, and other metadata for cataloging
+  </Card>
+  
+  <Card title="Quality Assurance" icon="shield">
+    Analyze encoded files for quality control
+  </Card>
+  
+  <Card title="Automation" icon="robot">
+    Integrate into scripts for batch processing and validation
+  </Card>
+</CardGroup>
+
+## Source Code Reference
+
+Key implementation details from the source code:
+
+- **Program Birth Year:** 2007 (`fftools/ffprobe.c:93`)
+- **Section IDs:** Comprehensive section structure for different output elements (`fftools/ffprobe.c:164-231`)
+- **Output Formats:** Support for JSON, XML, CSV, INI, and custom formats (`fftools/ffprobe.c:256-326`)
+- **Stream Analysis:** Detailed stream, packet, and frame analysis capabilities
+
+## Performance Tips
+
+<Tip>
+**Fast Probing:** Use `-show_format -show_streams` without frame/packet analysis for quick metadata extraction.
+</Tip>
+
+<Warning>
+Using `-show_packets` or `-show_frames` can be very slow on large files as it requires reading and analyzing the entire file.
+</Warning>
+
+## Common Options Summary
+
+| Option | Purpose | Example |
+|--------|---------|--------|
+| `-show_format` | Container info | Basic file info |
+| `-show_streams` | Stream details | Codec, resolution |
+| `-show_chapters` | Chapter list | DVD/Blu-ray chapters |
+| `-of json` | JSON output | Machine parsing |
+| `-select_streams v:0` | First video | Target specific stream |
+| `-count_frames` | Frame count | Total frames |
+| `-v quiet` | Suppress logs | Clean output |
+
+## See Also
+
+- [FFmpeg](/tools/ffmpeg) - Universal media converter
+- [FFplay](/tools/ffplay) - Multimedia player  
+- [Additional Tools](/tools/additional-tools) - Other utilities

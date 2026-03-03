@@ -1,0 +1,95 @@
+---
+title: Introduction to FFmpeg
+description: A complete solution to record, convert and stream audio and video
+---
+
+# Introduction to FFmpeg
+
+FFmpeg is a collection of libraries and tools to process multimedia content such as audio, video, subtitles and related metadata. It is the leading multimedia framework, capable of decoding, encoding, transcoding, muxing, demuxing, streaming, filtering and playing pretty much anything that humans and machines have created.
+
+<CardGroup cols={3}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get up and running with FFmpeg in minutes
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Install FFmpeg on your system
+  </Card>
+  <Card title="Key Features" icon="star" href="#key-features">
+    Explore what FFmpeg can do
+  </Card>
+</CardGroup>
+
+## What FFmpeg Can Do
+
+FFmpeg provides comprehensive multimedia processing capabilities:
+
+### Format Conversion
+Convert between virtually any audio and video format. FFmpeg supports hundreds of codecs and container formats, making it the universal translator for multimedia content.
+
+### Streaming
+Implement streaming protocols for live broadcasting and on-demand content delivery. FFmpeg handles RTMP, HLS, DASH, and many other streaming protocols.
+
+### Encoding & Decoding
+Encode and decode multimedia content using a wide range of codecs including H.264, H.265/HEVC, VP9, AV1, AAC, MP3, and many more.
+
+### Audio & Video Processing
+Apply filters, adjust quality, resize videos, extract audio, create thumbnails, add watermarks, and perform countless other transformations.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Wide Format Support" icon="file-video">
+    Support for hundreds of multimedia formats and codecs
+  </Card>
+  <Card title="Powerful Filtering" icon="filter">
+    Advanced audio and video filtering through a directed graph of connected filters
+  </Card>
+  <Card title="Cross-Platform" icon="laptop">
+    Works on Linux, macOS, Windows, and many other platforms
+  </Card>
+  <Card title="Open Source" icon="code">
+    LGPL/GPL licensed with active community development
+  </Card>
+  <Card title="Hardware Acceleration" icon="microchip">
+    Support for GPU acceleration on various platforms
+  </Card>
+  <Card title="Streaming Protocols" icon="broadcast-tower">
+    Implementation of major streaming protocols for live and on-demand content
+  </Card>
+</CardGroup>
+
+## Core Libraries
+
+FFmpeg consists of several libraries that work together:
+
+- **libavcodec** - Provides implementation of a wider range of codecs
+- **libavformat** - Implements streaming protocols, container formats and basic I/O access
+- **libavutil** - Includes hashers, decompressors and miscellaneous utility functions
+- **libavfilter** - Provides means to alter decoded audio and video through a directed graph of connected filters
+- **libavdevice** - Provides an abstraction to access capture and playback devices
+- **libswresample** - Implements audio mixing and resampling routines
+- **libswscale** - Implements color conversion and scaling routines
+
+## Command-Line Tools
+
+FFmpeg includes several command-line tools:
+
+- **ffmpeg** - A command line toolbox to manipulate, convert and stream multimedia content
+- **ffplay** - A minimalistic multimedia player
+- **ffprobe** - A simple analysis tool to inspect multimedia content
+- Additional tools such as `aviocat`, `ismindex` and `qt-faststart`
+
+<Note>
+FFmpeg is constantly evolving with new features, codec support, and optimizations being added regularly by the active open-source community.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Install FFmpeg" icon="download" href="/installation">
+    Follow the installation guide for your platform
+  </Card>
+  <Card title="Quick Start Guide" icon="play" href="/quickstart">
+    Learn basic FFmpeg commands and usage patterns
+  </Card>
+</CardGroup>

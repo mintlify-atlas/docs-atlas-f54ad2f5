@@ -1,0 +1,355 @@
+---
+title: Decoders
+description: Available decoders in FFmpeg
+---
+
+This reference lists all decoders available in FFmpeg for decoding video, audio, and subtitle streams.
+
+## Video Decoders
+
+### Modern Video Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `h264` | H.264/AVC | Native H.264 decoder |
+| `h264_qsv` | H.264/AVC | Intel Quick Sync H.264 decoder |
+| `h264_cuvid` | H.264/AVC | NVIDIA CUVID H.264 decoder |
+| `h264_mediacodec` | H.264/AVC | Android MediaCodec H.264 decoder |
+| `h264_v4l2m2m` | H.264/AVC | Video4Linux2 H.264 decoder |
+| `hevc` | H.265/HEVC | Native HEVC decoder |
+| `hevc_qsv` | H.265/HEVC | Intel Quick Sync HEVC decoder |
+| `hevc_cuvid` | H.265/HEVC | NVIDIA CUVID HEVC decoder |
+| `vp8` | VP8 | VP8 decoder |
+| `vp9` | VP9 | VP9 decoder |
+| `av1` | AV1 | AV1 decoder (libdav1d/libaom) |
+| `vvc` | VVC | H.266/VVC decoder |
+
+### MPEG Family Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `mpeg1video` | MPEG-1 | MPEG-1 video decoder |
+| `mpeg2video` | MPEG-2 | MPEG-2 video decoder |
+| `mpeg4` | MPEG-4 Part 2 | MPEG-4 Part 2 decoder |
+| `msmpeg4v1` | MS-MPEG4v1 | Microsoft MPEG-4 v1 decoder |
+| `msmpeg4v2` | MS-MPEG4v2 | Microsoft MPEG-4 v2 decoder |
+| `msmpeg4v3` | MS-MPEG4v3 | Microsoft MPEG-4 v3 decoder |
+| `wmv1` | WMV 7 | Windows Media Video 7 decoder |
+| `wmv2` | WMV 8 | Windows Media Video 8 decoder |
+| `wmv3` | WMV 9 | Windows Media Video 9 decoder |
+| `vc1` | VC-1 | SMPTE VC-1 decoder |
+| `h261` | H.261 | ITU H.261 decoder |
+| `h263` | H.263 | ITU H.263 decoder |
+| `h263i` | H.263I | Intel H.263 decoder |
+| `h263p` | H.263+ | H.263+ decoder |
+
+### Professional & Lossless Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `prores` | ProRes | Apple ProRes decoder |
+| `prores_raw` | ProRes RAW | Apple ProRes RAW decoder |
+| `dnxhd` | DNxHD | Avid DNxHD/DNxHR decoder |
+| `ffv1` | FFV1 | FFmpeg lossless video decoder |
+| `ffvhuff` | FFVHuff | FFmpeg HuffYUV variant decoder |
+| `huffyuv` | HuffYUV | HuffYUV lossless decoder |
+| `utvideo` | Ut Video | Ut Video lossless decoder |
+| `cfhd` | Cineform HD | GoPro Cineform decoder |
+| `dirac` | Dirac | Dirac video decoder |
+| `speedhq` | SpeedHQ | NewTek SpeedHQ decoder |
+| `magicyuv` | MagicYUV | MagicYUV lossless decoder |
+| `lagarith` | Lagarith | Lagarith lossless decoder |
+
+### RealVideo Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `rv10` | RealVideo 1.0 | RealVideo 1.0 decoder |
+| `rv20` | RealVideo 2.0 | RealVideo 2.0 decoder |
+| `rv30` | RealVideo 3.0 | RealVideo 3.0 decoder |
+| `rv40` | RealVideo 4.0 | RealVideo 4.0 decoder |
+| `rv60` | RealVideo 6.0 | RealVideo 6.0 decoder |
+
+### Image Format Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `mjpeg` | Motion JPEG | Motion JPEG decoder |
+| `mjpegb` | MJPEG-B | Apple MJPEG-B decoder |
+| `jpeg2000` | JPEG 2000 | JPEG 2000 decoder |
+| `jpegls` | JPEG-LS | JPEG-LS decoder |
+| `png` | PNG | PNG decoder |
+| `apng` | APNG | Animated PNG decoder |
+| `gif` | GIF | GIF decoder |
+| `webp` | WebP | WebP decoder |
+| `tiff` | TIFF | TIFF decoder |
+| `bmp` | BMP | Windows Bitmap decoder |
+| `dpx` | DPX | Digital Picture Exchange decoder |
+| `exr` | OpenEXR | OpenEXR decoder |
+| `fits` | FITS | FITS decoder |
+| `photocd` | Photo CD | Kodak Photo CD decoder |
+| `psd` | PSD | Adobe Photoshop decoder |
+| `sgi` | SGI | Silicon Graphics Image decoder |
+| `targa` | TGA | Truevision TGA decoder |
+| `pcx` | PCX | PCX decoder |
+| `xpm` | XPM | X PixMap decoder |
+| `xwd` | XWD | X Window Dump decoder |
+| `xbm` | XBM | X BitMap decoder |
+
+### Animation & Game Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `cinepak` | Cinepak | Cinepak decoder |
+| `qtrle` | QuickTime RLE | QuickTime Animation decoder |
+| `rpza` | QuickTime RPZA | Apple Video (RPZA) decoder |
+| `smc` | QuickTime Graphics | QuickTime Graphics decoder |
+| `svq1` | Sorenson Video 1 | Sorenson Video 1 decoder |
+| `svq3` | Sorenson Video 3 | Sorenson Video 3 decoder |
+| `smacker` | Smacker | RAD Game Tools Smacker decoder |
+| `bink` | Bink Video | RAD Game Tools Bink decoder |
+| `fourxm` | 4XM | 4X Movie decoder |
+| `interplay_video` | Interplay Video | Interplay MVE video decoder |
+| `roq` | RoQ | id Software RoQ video decoder |
+| `vmdvideo` | VMD Video | Sierra VMD video decoder |
+
+### Screen Capture Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `flashsv` | Flash Screen | Flash Screen Video decoder |
+| `flashsv2` | Flash Screen 2 | Flash Screen Video 2 decoder |
+| `tscc` | TechSmith Screen Capture | Camtasia Screen Codec decoder |
+| `tscc2` | TechSmith Screen Capture 2 | Camtasia Studio Screen Codec 2 |
+| `screenpresso` | ScreenPresso | ScreenPresso decoder |
+| `rscc` | innoHeim/Rsupport Screen Capture | Screen capture codec |
+| `tdsc` | TDSC | TDSC screen capture decoder |
+| `g2m` | Go2Meeting | GoToMeeting decoder |
+| `fraps` | Fraps | Fraps game capture decoder |
+
+### Legacy & Specialized Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `aasc` | Autodesk Animator Studio | Autodesk RLE decoder |
+| `aic` | Apple Intermediate | Apple Intermediate Codec decoder |
+| `avs` | AVS Video | AVS Video decoder |
+| `cavs` | Chinese AVS | Chinese AVS decoder |
+| `clearvideo` | ClearVideo | Iterated Systems ClearVideo decoder |
+| `dsicinvideo` | Delphine CIN | Delphine Software CIN video decoder |
+| `dxa` | Feeble Files | Feeble Files DXA decoder |
+| `dxtory` | Dxtory | Dxtory capture format decoder |
+| `dxv` | Resolume DXV | Resolume DXV decoder |
+| `escape124` | Escape 124 | Escape 124 decoder |
+| `escape130` | Escape 130 | Escape 130 decoder |
+| `flic` | Autodesk FLI/FLC | Autodesk Animator decoder |
+| `flv` | Flash Video | Sorenson Spark/FLV decoder |
+| `indeo2` | Intel Indeo 2 | Intel Indeo 2 decoder |
+| `indeo3` | Intel Indeo 3 | Intel Indeo 3 decoder |
+| `indeo4` | Intel Indeo 4 | Intel Indeo 4 decoder |
+| `indeo5` | Intel Indeo 5 | Intel Indeo 5 decoder |
+| `mimic` | Mimic | Mimic video decoder |
+| `mszh` | MSZH | LCL MSZH decoder |
+| `zlib` | ZLIB | ZLIB compressed RGB decoder |
+| `zmbv` | ZMBV | Zip Motion Blocks Video decoder |
+
+### Raw & Uncompressed Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `rawvideo` | Raw | Raw video decoder |
+| `v210` | v210 | Uncompressed 4:2:2 10-bit decoder |
+| `v210x` | v210x | v210x decoder |
+| `v308` | v308 | Uncompressed 4:4:4 decoder |
+| `v408` | v408 | Uncompressed with alpha decoder |
+| `v410` | v410 | Uncompressed 4:4:4 10-bit decoder |
+| `r210` | r210 | Uncompressed RGB 10-bit decoder |
+| `r10k` | r10k | AJA Kona 10-bit RGB decoder |
+| `y41p` | Y41P | Uncompressed 4:1:1 decoder |
+| `yuv4` | YUV4 | Uncompressed 4:2:0 decoder |
+| `ayuv` | AYUV | Uncompressed 4:4:4 with alpha |
+| `bitpacked` | Bitpacked | Bitpacked video decoder |
+
+## Audio Decoders
+
+### Lossy Audio Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `aac` | AAC | Advanced Audio Coding decoder |
+| `aac_fixed` | AAC | Fixed-point AAC decoder |
+| `aac_latm` | AAC LATM | AAC LATM decoder |
+| `mp1` | MP1 | MPEG Audio Layer 1 decoder |
+| `mp2` | MP2 | MPEG Audio Layer 2 decoder |
+| `mp3` | MP3 | MPEG Audio Layer 3 decoder |
+| `mp3float` | MP3 | Floating-point MP3 decoder |
+| `opus` | Opus | Opus audio decoder |
+| `vorbis` | Vorbis | Vorbis audio decoder |
+| `ac3` | AC-3 | Dolby Digital decoder |
+| `ac3_fixed` | AC-3 | Fixed-point AC-3 decoder |
+| `eac3` | E-AC-3 | Dolby Digital Plus decoder |
+| `dca` | DTS | DTS Coherent Acoustics decoder |
+| `wmav1` | WMA v1 | Windows Media Audio v1 decoder |
+| `wmav2` | WMA v2 | Windows Media Audio v2 decoder |
+| `wmapro` | WMA Pro | Windows Media Audio Pro decoder |
+| `wmavoice` | WMA Voice | Windows Media Audio Voice decoder |
+
+### Lossless Audio Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `flac` | FLAC | Free Lossless Audio Codec decoder |
+| `alac` | ALAC | Apple Lossless decoder |
+| `wavpack` | WavPack | WavPack decoder |
+| `tta` | TTA | True Audio decoder |
+| `ape` | Monkey's Audio | Monkey's Audio decoder |
+| `mlp` | MLP | Meridian Lossless Packing decoder |
+| `truehd` | TrueHD | Dolby TrueHD decoder |
+| `tak` | TAK | Tom's lossless Audio Kompressor |
+| `wmalossless` | WMA Lossless | Windows Media Audio Lossless decoder |
+
+### Speech & Telephony Decoders
+
+| Decoder | Codec | Description |
+|---------|-------|-------------|
+| `amrnb` | AMR-NB | AMR Narrowband decoder |
+| `amrwb` | AMR-WB | AMR Wideband decoder |
+| `speex` | Speex | Speex decoder |
+| `g723_1` | G.723.1 | ITU G.723.1 decoder |
+| `g728` | G.728 | ITU G.728 decoder |
+| `g729` | G.729 | ITU G.729 decoder |
+| `gsm` | GSM | GSM decoder |
+| `gsm_ms` | GSM-MS | Microsoft GSM decoder |
+| `ilbc` | iLBC | Internet Low Bitrate Codec decoder |
+| `qcelp` | QCELP | Qualcomm PureVoice decoder |
+| `sipr` | Sipro | Sipro/ACELP.net decoder |
+| `truespeech` | TrueSpeech | DSP Group TrueSpeech decoder |
+| `evrc` | EVRC | Enhanced Variable Rate Codec |
+
+### PCM Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `pcm_s16le` | PCM | 16-bit signed little-endian |
+| `pcm_s16be` | PCM | 16-bit signed big-endian |
+| `pcm_s24le` | PCM | 24-bit signed little-endian |
+| `pcm_s24be` | PCM | 24-bit signed big-endian |
+| `pcm_s32le` | PCM | 32-bit signed little-endian |
+| `pcm_s32be` | PCM | 32-bit signed big-endian |
+| `pcm_f32le` | PCM | 32-bit float little-endian |
+| `pcm_f32be` | PCM | 32-bit float big-endian |
+| `pcm_f64le` | PCM | 64-bit float little-endian |
+| `pcm_f64be` | PCM | 64-bit float big-endian |
+| `pcm_alaw` | PCM | A-law compressed |
+| `pcm_mulaw` | PCM | μ-law compressed |
+| `pcm_bluray` | PCM | Blu-ray PCM |
+| `pcm_dvd` | PCM | DVD PCM |
+
+### ADPCM Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `adpcm_4xm` | 4XM | 4X Movie ADPCM |
+| `adpcm_adx` | ADX | CRI ADX ADPCM |
+| `adpcm_afc` | AFC | Nintendo AFC ADPCM |
+| `adpcm_agm` | AGM | AmuseGraphics Movie AGM |
+| `adpcm_dtk` | DTK | Nintendo DTK ADPCM |
+| `adpcm_ea` | EA | Electronic Arts ADPCM |
+| `adpcm_ima_wav` | IMA WAV | IMA WAV ADPCM |
+| `adpcm_ima_qt` | IMA QT | QuickTime IMA ADPCM |
+| `adpcm_ms` | MS ADPCM | Microsoft ADPCM |
+| `adpcm_psx` | PSX | PlayStation ADPCM |
+| `adpcm_sbpro_2` | SB Pro 2-bit | Sound Blaster Pro 2-bit |
+| `adpcm_sbpro_3` | SB Pro 3-bit | Sound Blaster Pro 3-bit |
+| `adpcm_sbpro_4` | SB Pro 4-bit | Sound Blaster Pro 4-bit |
+| `adpcm_swf` | Flash | Flash ADPCM |
+| `adpcm_yamaha` | Yamaha | Yamaha ADPCM |
+| `adpcm_xa` | XA | CD-ROM XA ADPCM |
+
+### Game & Proprietary Audio Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `cook` | RealAudio Cook | RealAudio Cook decoder |
+| `ra_144` | RealAudio 1.0 | RealAudio 1.0 (14.4K) decoder |
+| `ra_288` | RealAudio 2.0 | RealAudio 2.0 (28.8K) decoder |
+| `atrac1` | ATRAC1 | Sony ATRAC1 decoder |
+| `atrac3` | ATRAC3 | Sony ATRAC3 decoder |
+| `atrac3p` | ATRAC3+ | Sony ATRAC3+ decoder |
+| `atrac9` | ATRAC9 | Sony ATRAC9 decoder |
+| `binkaudio_dct` | Bink Audio | Bink Audio (DCT) decoder |
+| `binkaudio_rdft` | Bink Audio | Bink Audio (RDFT) decoder |
+| `dsicinaudio` | Delphine CIN | Delphine CIN audio decoder |
+| `hca` | CRI HCA | CRI HCA decoder |
+| `imc` | IMC | Intel Music Coder decoder |
+| `mace3` | MACE 3:1 | Apple MACE 3:1 decoder |
+| `mace6` | MACE 6:1 | Apple MACE 6:1 decoder |
+| `qdm2` | QDM2 | QDesign Music Codec 2 decoder |
+| `smackaud` | Smacker Audio | RAD Game Tools Smacker audio |
+| `vmdaudio` | VMD Audio | Sierra VMD audio decoder |
+| `ws_snd1` | Westwood SND1 | Westwood SND1 decoder |
+| `xma1` | XMA1 | Xbox Media Audio 1 decoder |
+| `xma2` | XMA2 | Xbox Media Audio 2 decoder |
+
+### DPCM Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `roq_dpcm` | RoQ DPCM | id Software RoQ DPCM decoder |
+| `interplay_dpcm` | Interplay DPCM | Interplay MVE DPCM decoder |
+| `xan_dpcm` | XAN DPCM | Origin Systems XAN DPCM decoder |
+| `sol_dpcm` | SOL DPCM | Sierra SOL DPCM decoder |
+| `gremlin_dpcm` | Gremlin DPCM | Gremlin DPCM decoder |
+| `derf_dpcm` | DERF DPCM | DERF DPCM decoder |
+
+## Subtitle Decoders
+
+| Decoder | Format | Description |
+|---------|--------|-------------|
+| `ass` | ASS/SSA | Advanced SubStation Alpha decoder |
+| `srt` | SubRip | SubRip text decoder |
+| `webvtt` | WebVTT | Web Video Text Tracks decoder |
+| `mov_text` | MOVText | MP4 timed text decoder |
+| `ttml` | TTML | Timed Text Markup Language decoder |
+| `dvdsub` | DVD Sub | DVD bitmap subtitle decoder |
+| `dvbsub` | DVB Sub | DVB bitmap subtitle decoder |
+| `xsub` | XSUB | DivX XSUB decoder |
+| `pgs` | PGS | Blu-ray PGS subtitle decoder |
+| `microdvd` | MicroDVD | MicroDVD decoder |
+| `mpl2` | MPL2 | MPL2 subtitle decoder |
+| `jacosub` | JACOsub | JACOsub decoder |
+| `realtext` | RealText | RealText subtitle decoder |
+| `sami` | SAMI | SAMI subtitle decoder |
+| `subrip` | SubRip | SubRip decoder |
+| `subviewer` | SubViewer | SubViewer decoder |
+| `subviewer1` | SubViewer1 | SubViewer v1 decoder |
+| `vplayer` | VPlayer | VPlayer subtitle decoder |
+
+## Usage Examples
+
+### Listing Decoders
+
+```bash
+# List all decoders
+ffmpeg -decoders
+
+# Get detailed help for a specific decoder
+ffmpeg -h decoder=h264
+ffmpeg -h decoder=aac
+```
+
+### Forcing Specific Decoders
+
+```bash
+# Use hardware decoder
+ffmpeg -c:v h264_qsv -i input.mp4 output.mkv
+
+# Use specific audio decoder
+ffmpeg -c:a aac_fixed -i input.m4a output.wav
+```
+
+## See Also
+
+- [Codecs](/reference/codecs) - Overview of codec support
+- [Encoders](/reference/encoders) - Available encoders
+- [Formats](/reference/formats) - Container formats

@@ -1,0 +1,749 @@
+---
+title: libavfilter
+description: Graph-based frame editing library for processing audio and video through filter chains
+---
+
+libavfilter provides a powerful framework for processing decoded audio and video frames through a directed graph of connected filters. It enables complex transformations, effects, and analysis through a flexible filter chain architecture.
+
+## Purpose and Capabilities
+
+libavfilter enables:
+
+- **Video Filtering**: Scaling, cropping, rotating, color correction, overlays
+- **Audio Filtering**: Volume adjustment, equalization, mixing, resampling
+- **Filter Graphs**: Complex processing pipelines with multiple inputs/outputs
+- **Built-in Filters**: Hundreds of video and audio filters
+- **Custom Filters**: API for implementing custom filters
+- **Hardware Acceleration**: GPU-accelerated filtering
+
+## Key Concepts
+
+### Filter Graph Architecture
+
+A filter graph consists of:
+
+```mermaid
+graph LR
+    A[Input] --> B[Filter 1]
+    B --> C[Filter 2]
+    C --> D[Filter 3]
+    D --> E[Output]
+    
+    F[Input 2] --> G[Filter 4]
+    G --> C
+```
+
+- **AVFilterGraph**: Container for the entire filter graph
+- **AVFilterContext**: Instance of a filter with its configuration
+- **AVFilterLink**: Connection between filter pads
+- **AVFilter**: Filter definition (like "scale", "overlay", etc.)
+
+### Filter String Syntax
+
+Filters use a text-based description format:
+
+```
+input -> filter1=param1=value1:param2=value2, filter2 -> output
+```
+
+**Examples:**
+```
+// Scale to 1280x720
+"scale=1280:720"
+
+// Scale and apply fade
+"scale=1280:720,fade=in:0:30"
+
+// Complex filter with multiple inputs
+"[0:v][1:v]overlay=10:10[out]"
+```
+
+## Core Data Structures
+
+### AVFilterGraph
+
+Represents the complete filter graph.
+
+```c
+typedef struct AVFilterGraph {
+    AVFilterContext **filters;  // Array of filter contexts
+    unsigned nb_filters;        // Number of filters
+    // ...
+} AVFilterGraph;
+```
+
+### AVFilterContext
+
+An instance of a filter in the graph.
+
+```c
+typedef struct AVFilterContext {
+    const AVFilter *filter;     // Filter definition
+    char *name;                 // Instance name
+    AVFilterPad *input_pads;    // Input pads
+    AVFilterPad *output_pads;   // Output pads
+    unsigned nb_inputs;         // Number of inputs
+    unsigned nb_outputs;        // Number of outputs
+    // ...
+} AVFilterContext;
+```
+
+## Key Functions
+
+### Graph Management
+
+#### avfilter_graph_alloc()
+
+Allocates a filter graph.
+
+```c
+AVFilterGraph *avfilter_graph_alloc(void);
+```
+
+**Returns:** Newly allocated filter graph or NULL on failure
+
+**Example:**
+```c
+AVFilterGraph *filter_graph = avfilter_graph_alloc();
+if (!filter_graph) {
+    fprintf(stderr, "Cannot allocate filter graph\n");
+    return -1;
+}
+```
+
+#### avfilter_graph_free()
+
+Frees a filter graph and all its filters.
+
+```c
+void avfilter_graph_free(AVFilterGraph **graph);
+```
+
+**Example:**
+```c
+avfilter_graph_free(&filter_graph); // filter_graph is set to NULL
+```
+
+#### avfilter_graph_create_filter()
+
+Creates and adds a filter instance to a graph.
+
+```c
+int avfilter_graph_create_filter(AVFilterContext **filt_ctx, 
+                                 const AVFilter *filt,
+                                 const char *name, 
+                                 const char *args,
+                                 void *opaque, 
+                                 AVFilterGraph *graph_ctx);
+```
+
+**Parameters:**
+- `filt_ctx`: Pointer to created filter context (output)
+- `filt`: Filter to instantiate
+- `name`: Name for the filter instance
+- `args`: Arguments/options for the filter
+- `opaque`: Opaque data for the filter
+- `graph_ctx`: Filter graph
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+const AVFilter *buffersrc = avfilter_get_by_name("buffer");
+AVFilterContext *buffersrc_ctx;
+
+char args[512];
+snprintf(args, sizeof(args),
+         "video_size=%dx%d:pix_fmt=%d:time_base=%d/%d:pixel_aspect=%d/%d",
+         width, height, pix_fmt,
+         time_base.num, time_base.den,
+         sar.num, sar.den);
+
+int ret = avfilter_graph_create_filter(&buffersrc_ctx, buffersrc, 
+                                      "in", args, NULL, filter_graph);
+if (ret < 0) {
+    fprintf(stderr, "Cannot create buffer source\n");
+    return ret;
+}
+```
+
+#### avfilter_graph_config()
+
+Checks and configures all filter links and formats in the graph.
+
+```c
+int avfilter_graph_config(AVFilterGraph *graphctx, void *log_ctx);
+```
+
+**Parameters:**
+- `graphctx`: Filter graph
+- `log_ctx`: Context for logging (can be NULL)
+
+**Returns:** 0 on success, negative error code on failure
+
+**Note:** Must be called after all filters are added and linked.
+
+### Filter Discovery
+
+#### avfilter_get_by_name()
+
+Finds a filter by name.
+
+```c
+const AVFilter *avfilter_get_by_name(const char *name);
+```
+
+**Example:**
+```c
+const AVFilter *scale_filter = avfilter_get_by_name("scale");
+if (!scale_filter) {
+    fprintf(stderr, "Scale filter not found\n");
+    return -1;
+}
+```
+
+#### av_filter_iterate()
+
+Iterates over all registered filters.
+
+```c
+const AVFilter *av_filter_iterate(void **opaque);
+```
+
+**Example:**
+```c
+const AVFilter *filter = NULL;
+void *opaque = NULL;
+
+while ((filter = av_filter_iterate(&opaque))) {
+    printf("Filter: %s - %s\n", filter->name, filter->description);
+}
+```
+
+### Filter Graph Parsing
+
+#### avfilter_graph_parse_ptr()
+
+Parses a graph description and adds it to an existing graph.
+
+```c
+int avfilter_graph_parse_ptr(AVFilterGraph *graph, const char *filters,
+                            AVFilterInOut **inputs,
+                            AVFilterInOut **outputs,
+                            void *log_ctx);
+```
+
+**Parameters:**
+- `graph`: Filter graph
+- `filters`: String describing the filters
+- `inputs`: Linked list of inputs (modified by function)
+- `outputs`: Linked list of outputs (modified by function)
+- `log_ctx`: Logging context
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+AVFilterInOut *outputs = avfilter_inout_alloc();
+AVFilterInOut *inputs = avfilter_inout_alloc();
+
+outputs->name = av_strdup("in");
+outputs->filter_ctx = buffersrc_ctx;
+outputs->pad_idx = 0;
+outputs->next = NULL;
+
+inputs->name = av_strdup("out");
+inputs->filter_ctx = buffersink_ctx;
+inputs->pad_idx = 0;
+inputs->next = NULL;
+
+const char *filter_descr = "scale=1280:720,fade=in:0:30";
+ret = avfilter_graph_parse_ptr(filter_graph, filter_descr,
+                               &inputs, &outputs, NULL);
+if (ret < 0) {
+    fprintf(stderr, "Cannot parse filter graph\n");
+    return ret;
+}
+
+avfilter_inout_free(&inputs);
+avfilter_inout_free(&outputs);
+```
+
+#### avfilter_graph_parse2()
+
+Parses a complete filter graph from a string.
+
+```c
+int avfilter_graph_parse2(AVFilterGraph *graph, const char *filters,
+                         AVFilterInOut **inputs,
+                         AVFilterInOut **outputs);
+```
+
+### Frame Processing
+
+#### av_buffersrc_add_frame()
+
+Adds a frame to the buffer source.
+
+```c
+int av_buffersrc_add_frame(AVFilterContext *ctx, AVFrame *frame);
+```
+
+**Parameters:**
+- `ctx`: Buffer source filter context
+- `frame`: Frame to add (NULL to signal EOF)
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+AVFrame *frame = av_frame_alloc();
+// ... fill frame with data ...
+
+ret = av_buffersrc_add_frame(buffersrc_ctx, frame);
+if (ret < 0) {
+    fprintf(stderr, "Error feeding frame to filter\n");
+    return ret;
+}
+```
+
+#### av_buffersink_get_frame()
+
+Gets a frame from the buffer sink.
+
+```c
+int av_buffersink_get_frame(AVFilterContext *ctx, AVFrame *frame);
+```
+
+**Parameters:**
+- `ctx`: Buffer sink filter context
+- `frame`: Frame to receive output
+
+**Returns:** 
+- >=0 on success
+- AVERROR(EAGAIN) if no frame available
+- AVERROR_EOF on end of stream
+
+**Example:**
+```c
+AVFrame *filtered_frame = av_frame_alloc();
+
+while (1) {
+    ret = av_buffersink_get_frame(buffersink_ctx, filtered_frame);
+    if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
+        break;
+    if (ret < 0)
+        return ret;
+    
+    // Process filtered frame
+    printf("Got filtered frame\n");
+    
+    av_frame_unref(filtered_frame);
+}
+```
+
+### Filter Linking
+
+#### avfilter_link()
+
+Links two filters together.
+
+```c
+int avfilter_link(AVFilterContext *src, unsigned srcpad,
+                 AVFilterContext *dst, unsigned dstpad);
+```
+
+**Parameters:**
+- `src`: Source filter context
+- `srcpad`: Source pad index
+- `dst`: Destination filter context
+- `dstpad`: Destination pad index
+
+**Returns:** 0 on success, negative error code on failure
+
+## Usage Patterns
+
+### Simple Video Scaling
+
+```c
+#include <libavfilter/avfilter.h>
+#include <libavfilter/buffersrc.h>
+#include <libavfilter/buffersink.h>
+
+int init_video_filters(AVCodecContext *dec_ctx, 
+                      AVFilterContext **buffersrc_ctx,
+                      AVFilterContext **buffersink_ctx,
+                      AVFilterGraph **filter_graph) {
+    const AVFilter *buffersrc = avfilter_get_by_name("buffer");
+    const AVFilter *buffersink = avfilter_get_by_name("buffersink");
+    AVFilterInOut *outputs = avfilter_inout_alloc();
+    AVFilterInOut *inputs = avfilter_inout_alloc();
+    AVRational time_base = dec_ctx->time_base;
+    int ret;
+
+    *filter_graph = avfilter_graph_alloc();
+    if (!outputs || !inputs || !*filter_graph) {
+        ret = AVERROR(ENOMEM);
+        goto end;
+    }
+
+    // Buffer source: decoded frames come here
+    char args[512];
+    snprintf(args, sizeof(args),
+             "video_size=%dx%d:pix_fmt=%d:time_base=%d/%d:pixel_aspect=%d/%d",
+             dec_ctx->width, dec_ctx->height, dec_ctx->pix_fmt,
+             time_base.num, time_base.den,
+             dec_ctx->sample_aspect_ratio.num,
+             dec_ctx->sample_aspect_ratio.den);
+
+    ret = avfilter_graph_create_filter(buffersrc_ctx, buffersrc, "in",
+                                      args, NULL, *filter_graph);
+    if (ret < 0) {
+        fprintf(stderr, "Cannot create buffer source\n");
+        goto end;
+    }
+
+    // Buffer sink: filtered frames go here
+    ret = avfilter_graph_create_filter(buffersink_ctx, buffersink, "out",
+                                      NULL, NULL, *filter_graph);
+    if (ret < 0) {
+        fprintf(stderr, "Cannot create buffer sink\n");
+        goto end;
+    }
+
+    // Set output pixel format
+    enum AVPixelFormat pix_fmts[] = { AV_PIX_FMT_YUV420P, AV_PIX_FMT_NONE };
+    ret = av_opt_set_int_list(*buffersink_ctx, "pix_fmts", pix_fmts,
+                             AV_PIX_FMT_NONE, AV_OPT_SEARCH_CHILDREN);
+    if (ret < 0) {
+        fprintf(stderr, "Cannot set output pixel format\n");
+        goto end;
+    }
+
+    // Endpoints for the filter graph
+    outputs->name = av_strdup("in");
+    outputs->filter_ctx = *buffersrc_ctx;
+    outputs->pad_idx = 0;
+    outputs->next = NULL;
+
+    inputs->name = av_strdup("out");
+    inputs->filter_ctx = *buffersink_ctx;
+    inputs->pad_idx = 0;
+    inputs->next = NULL;
+
+    // Parse filter description
+    const char *filter_descr = "scale=1280:720";
+    ret = avfilter_graph_parse_ptr(*filter_graph, filter_descr,
+                                   &inputs, &outputs, NULL);
+    if (ret < 0)
+        goto end;
+
+    // Configure the graph
+    ret = avfilter_graph_config(*filter_graph, NULL);
+    if (ret < 0)
+        goto end;
+
+end:
+    avfilter_inout_free(&inputs);
+    avfilter_inout_free(&outputs);
+    return ret;
+}
+
+// Usage in decode loop
+int filter_frame(AVFrame *frame, AVFilterContext *buffersrc_ctx,
+                AVFilterContext *buffersink_ctx) {
+    int ret;
+    
+    // Push the decoded frame into the filtergraph
+    ret = av_buffersrc_add_frame(buffersrc_ctx, frame);
+    if (ret < 0) {
+        fprintf(stderr, "Error feeding frame to filter\n");
+        return ret;
+    }
+
+    // Pull filtered frames from the filtergraph
+    while (1) {
+        AVFrame *filtered_frame = av_frame_alloc();
+        if (!filtered_frame)
+            return AVERROR(ENOMEM);
+        
+        ret = av_buffersink_get_frame(buffersink_ctx, filtered_frame);
+        if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
+            av_frame_free(&filtered_frame);
+            break;
+        }
+        if (ret < 0) {
+            av_frame_free(&filtered_frame);
+            return ret;
+        }
+
+        // Process filtered frame (encode, display, etc.)
+        printf("Filtered frame: %dx%d\n", 
+               filtered_frame->width, filtered_frame->height);
+
+        av_frame_free(&filtered_frame);
+    }
+
+    return 0;
+}
+```
+
+### Complex Filter Graph
+
+```c
+// Overlay one video on top of another
+const char *filter_descr = 
+    "[0:v]scale=1920:1080[main];"
+    "[1:v]scale=320:240[overlay];"
+    "[main][overlay]overlay=10:10";
+
+// Multiple inputs need proper setup
+AVFilterInOut *outputs = avfilter_inout_alloc();
+AVFilterInOut *inputs = avfilter_inout_alloc();
+
+// First input (main video)
+outputs->name = av_strdup("0:v");
+outputs->filter_ctx = buffersrc_ctx_main;
+outputs->pad_idx = 0;
+outputs->next = avfilter_inout_alloc();
+
+// Second input (overlay video)
+outputs->next->name = av_strdup("1:v");
+outputs->next->filter_ctx = buffersrc_ctx_overlay;
+outputs->next->pad_idx = 0;
+outputs->next->next = NULL;
+
+// Output
+inputs->name = av_strdup("out");
+inputs->filter_ctx = buffersink_ctx;
+inputs->pad_idx = 0;
+inputs->next = NULL;
+
+ret = avfilter_graph_parse_ptr(filter_graph, filter_descr,
+                               &inputs, &outputs, NULL);
+```
+
+### Audio Filtering
+
+```c
+int init_audio_filters(AVCodecContext *dec_ctx,
+                      AVFilterContext **buffersrc_ctx,
+                      AVFilterContext **buffersink_ctx,
+                      AVFilterGraph **filter_graph) {
+    const AVFilter *abuffersrc = avfilter_get_by_name("abuffer");
+    const AVFilter *abuffersink = avfilter_get_by_name("abuffersink");
+    AVFilterInOut *outputs = avfilter_inout_alloc();
+    AVFilterInOut *inputs = avfilter_inout_alloc();
+    int ret;
+
+    *filter_graph = avfilter_graph_alloc();
+    if (!outputs || !inputs || !*filter_graph) {
+        ret = AVERROR(ENOMEM);
+        goto end;
+    }
+
+    // Audio buffer source
+    char args[512];
+    char ch_layout[64];
+    av_channel_layout_describe(&dec_ctx->ch_layout, ch_layout, sizeof(ch_layout));
+    
+    snprintf(args, sizeof(args),
+             "time_base=%d/%d:sample_rate=%d:sample_fmt=%s:channel_layout=%s",
+             dec_ctx->time_base.num, dec_ctx->time_base.den,
+             dec_ctx->sample_rate,
+             av_get_sample_fmt_name(dec_ctx->sample_fmt),
+             ch_layout);
+
+    ret = avfilter_graph_create_filter(buffersrc_ctx, abuffersrc, "in",
+                                      args, NULL, *filter_graph);
+    if (ret < 0)
+        goto end;
+
+    // Audio buffer sink
+    ret = avfilter_graph_create_filter(buffersink_ctx, abuffersink, "out",
+                                      NULL, NULL, *filter_graph);
+    if (ret < 0)
+        goto end;
+
+    // Set output sample format
+    enum AVSampleFormat sample_fmts[] = { AV_SAMPLE_FMT_S16, AV_SAMPLE_FMT_NONE };
+    ret = av_opt_set_int_list(*buffersink_ctx, "sample_fmts", sample_fmts,
+                             AV_SAMPLE_FMT_NONE, AV_OPT_SEARCH_CHILDREN);
+    if (ret < 0)
+        goto end;
+
+    // Endpoints
+    outputs->name = av_strdup("in");
+    outputs->filter_ctx = *buffersrc_ctx;
+    outputs->pad_idx = 0;
+    outputs->next = NULL;
+
+    inputs->name = av_strdup("out");
+    inputs->filter_ctx = *buffersink_ctx;
+    inputs->pad_idx = 0;
+    inputs->next = NULL;
+
+    // Volume adjustment and fade
+    const char *filter_descr = "volume=0.5,afade=t=in:st=0:d=3";
+    ret = avfilter_graph_parse_ptr(*filter_graph, filter_descr,
+                                   &inputs, &outputs, NULL);
+    if (ret < 0)
+        goto end;
+
+    ret = avfilter_graph_config(*filter_graph, NULL);
+
+end:
+    avfilter_inout_free(&inputs);
+    avfilter_inout_free(&outputs);
+    return ret;
+}
+```
+
+## Common Filters
+
+### Video Filters
+
+| Filter | Description | Example |
+|--------|-------------|----------|
+| **scale** | Resize video | `scale=1280:720` |
+| **crop** | Crop video | `crop=640:480:0:0` |
+| **rotate** | Rotate video | `rotate=PI/4` |
+| **overlay** | Overlay video | `overlay=10:10` |
+| **fade** | Fade in/out | `fade=in:0:30` |
+| **drawtext** | Add text | `drawtext=text='Hello':x=10:y=10` |
+| **hflip** | Horizontal flip | `hflip` |
+| **vflip** | Vertical flip | `vflip` |
+| **colorkey** | Chroma key | `colorkey=0x00FF00:0.3:0.1` |
+| **eq** | Adjust colors | `eq=brightness=0.1:contrast=1.2` |
+
+### Audio Filters
+
+| Filter | Description | Example |
+|--------|-------------|----------|
+| **volume** | Adjust volume | `volume=0.5` |
+| **aresample** | Resample audio | `aresample=44100` |
+| **afade** | Audio fade | `afade=t=in:st=0:d=5` |
+| **adelay** | Delay audio | `adelay=1000` |
+| **aecho** | Add echo | `aecho=0.8:0.9:1000:0.3` |
+| **equalizer** | Equalize audio | `equalizer=f=1000:t=q:w=100:g=5` |
+| **highpass** | High-pass filter | `highpass=f=200` |
+| **lowpass** | Low-pass filter | `lowpass=f=3000` |
+| **pan** | Remix channels | `pan=stereo|c0=c0|c1=c1` |
+| **amix** | Mix audio streams | `amix=inputs=2:duration=first` |
+
+## Filter String Examples
+
+### Video Examples
+
+```c
+// Scale to 720p and add watermark text
+"scale=1280:720,drawtext=text='Copyright 2024':x=10:y=10:fontsize=24"
+
+// Create picture-in-picture effect
+"[0:v][1:v]overlay=W-w-10:H-h-10"
+
+// Apply fade in/out
+"fade=in:0:30,fade=out:270:30"
+
+// Crop and rotate
+"crop=640:480:100:50,rotate=PI/6"
+
+// Split video and process each stream
+"[in]split[main][tmp];[tmp]crop=100:100:0:0[crop];[main][crop]overlay=10:10[out]"
+```
+
+### Audio Examples
+
+```c
+// Normalize volume
+"volume=1.5,aresample=48000"
+
+// Add fade in and out
+"afade=t=in:st=0:d=5,afade=t=out:st=55:d=5"
+
+// Mix two audio streams
+"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=3"
+
+// Apply high-pass filter and adjust volume
+"highpass=f=200,volume=0.8"
+```
+
+## Hardware Acceleration
+
+libavfilter supports hardware-accelerated filtering:
+
+```c
+// Upload to GPU, scale, download
+const char *filter_descr = 
+    "hwupload,scale_cuda=1920:1080,hwdownload,format=nv12";
+```
+
+Supported hardware filters:
+- `scale_cuda`: NVIDIA GPU scaling
+- `scale_vaapi`: VA-API GPU scaling
+- `scale_qsv`: Intel QSV scaling
+- `overlay_cuda`: GPU overlay
+- `hwupload`/`hwdownload`: Transfer between CPU and GPU
+
+## Command Interface
+
+### avfilter_graph_send_command()
+
+Sends a command to a filter in the graph.
+
+```c
+int avfilter_graph_send_command(AVFilterGraph *graph, 
+                               const char *target,
+                               const char *cmd, 
+                               const char *arg,
+                               char *res, 
+                               int res_len, 
+                               int flags);
+```
+
+**Example:**
+```c
+// Change volume dynamically
+char response[256];
+avfilter_graph_send_command(filter_graph, "volume", "volume", "0.8",
+                           response, sizeof(response), 0);
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Configure Before Use">
+    Always call `avfilter_graph_config()` after setting up all filters and links. This validates the graph and negotiates formats.
+  </Accordion>
+  
+  <Accordion title="Handle EAGAIN Properly">
+    When `av_buffersink_get_frame()` returns AVERROR(EAGAIN), it means more input is needed. Continue feeding frames to buffersrc.
+  </Accordion>
+  
+  <Accordion title="Set Pixel/Sample Formats">
+    Explicitly set output formats on buffersink to ensure you get data in the format you expect.
+  </Accordion>
+  
+  <Accordion title="Free InOut Structures">
+    Always free AVFilterInOut structures with `avfilter_inout_free()` after graph parsing.
+  </Accordion>
+</AccordionGroup>
+
+## Debugging
+
+Enable filter graph dumping:
+
+```c
+char *graph_desc = avfilter_graph_dump(filter_graph, NULL);
+if (graph_desc) {
+    printf("Filter graph:\n%s\n", graph_desc);
+    av_free(graph_desc);
+}
+```
+
+## See Also
+
+- [libavcodec](/libraries/libavcodec) - Provides frames for filtering
+- [libavutil](/libraries/libavutil) - AVFrame structure
+- [libswscale](/libraries/libswscale) - Alternative for simple scaling
+- [libswresample](/libraries/libswresample) - Alternative for audio resampling

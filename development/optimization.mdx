@@ -1,0 +1,601 @@
+---
+title: 'Performance Optimization'
+description: 'FFmpeg performance optimization techniques, assembly optimizations, and profiling strategies'
+icon: 'gauge-high'
+---
+
+## Overview
+
+Optimizing FFmpeg code requires understanding which functions matter most, how to write efficient implementations, and how to leverage architecture-specific features like SIMD instructions.
+
+<Info>
+This guide is based on FFmpeg's official optimization documentation and best practices accumulated over years of development.
+</Info>
+
+## What to Optimize
+
+### Identify Hot Paths First
+
+Before optimizing, identify the functions that consume the most CPU time:
+
+<Steps>
+  <Step title="Profile Your Code">
+    Use profiling tools to identify bottlenecks (see [Profiling](#profiling) section)
+  </Step>
+  <Step title="Check Existing Optimizations">
+    Look in the `x86/` directory - many important functions are already optimized
+  </Step>
+  <Step title="Focus on High-Impact Functions">
+    Prioritize optimizing functions called frequently in common codecs
+  </Step>
+</Steps>
+
+### Architecture-Specific Considerations
+
+<Tabs>
+  <Tab title="x86/x64">
+    Most critical functions already have x86 optimizations. Focus on:
+    - Fine-tuning existing SIMD code
+    - Adding AVX2/AVX-512 versions
+    - Optimizing newer codecs
+  </Tab>
+  <Tab title="ARM/NEON">
+    Good opportunity for optimization:
+    - Many functions need ARM implementations
+    - NEON SIMD instructions available
+    - Mobile and embedded importance
+  </Tab>
+  <Tab title="RISC-V">
+    Emerging architecture:
+    - Vector extension support
+    - Growing ecosystem
+    - Fewer existing optimizations
+  </Tab>
+  <Tab title="Other">
+    Check PowerPC, MIPS directories for existing patterns
+  </Tab>
+</Tabs>
+
+## Function Importance Guide
+
+### Critical Functions (Highest Impact)
+
+These functions are used extensively in motion compensation and encoding:
+
+#### Motion Compensation Functions
+
+**`put_pixels`, `put_no_rnd_pixels` variants:**
+
+```c
+put_pixels{,_x2,_y2,_xy2}
+```
+
+- **Usage:** Motion compensation in encoding/decoding
+- **Priority:** Critical
+- **Impact:** High - used in every motion-compensated frame
+
+**`avg_pixels` variants:**
+
+```c
+avg_pixels{,_x2,_y2,_xy2}
+```
+
+- **Usage:** Motion compensation of B-frames
+- **Priority:** High
+- **Impact:** Medium - only B-frames, but common
+
+#### Motion Estimation Functions
+
+**`pix_abs16x16` variants:**
+
+```c
+pix_abs16x16{,_x2,_y2,_xy2}
+```
+
+- **Usage:** Motion estimation with SAD (Sum of Absolute Differences)
+- **Priority:** Critical
+- **Impact:** Very high - directly affects encoding speed
+
+**`pix_abs8x8` variants:**
+
+```c
+pix_abs8x8{,_x2,_y2,_xy2}
+```
+
+- **Usage:** MPEG-4 4MV motion estimation
+- **Priority:** Medium
+- **Impact:** Lower than 16x16 variants
+
+### MPEG-4 Specific Functions
+
+**Quarter-pixel motion compensation:**
+
+```c
+mpeg4_qpel* / *qpel_mc*
+```
+
+- **Usage:** MPEG-4 qpel encoding & decoding
+- **Priority:** High for MPEG-4
+- **Impact:** Significant for qpel-enabled content
+- **Note:** `qpel8` used only for 4mv, `avg_*` only for B-frames
+
+**GMC (Global Motion Compensation):**
+
+```c
+gmc / gmc1
+```
+
+- **Usage:** MPEG-4 GMC decoding
+- **Priority:** Medium
+- **Impact:** Significant when GMC is used
+- **Note:** `gmc1` for single warp point (common in DivX5)
+
+### Encoding Functions
+
+**Pixel processing:**
+
+```c
+get_pixels / diff_pixels
+```
+
+- **Usage:** Encoding
+- **Priority:** High
+- **Complexity:** Easy to optimize
+
+**Block clearing:**
+
+```c
+clear_blocks
+```
+
+- **Usage:** Encoding
+- **Priority:** High
+- **Complexity:** Easiest to optimize
+
+**Pixel sum:**
+
+```c
+pix_sum
+```
+
+- **Usage:** Encoding
+- **Priority:** Medium
+
+### Transform Functions
+
+**IDCT/FDCT:**
+
+```c
+idct / fdct
+```
+
+- **Usage:** idct (encoding & decoding), fdct (encoding only)
+- **Priority:** Critical
+- **Complexity:** Difficult to optimize
+- **Note:** Some optimized IDCTs include clamping, making separate clamping functions unused
+
+**Clamping:**
+
+```c
+put_pixels_clamped / add_pixels_clamped
+```
+
+- **Usage:** IDCT output processing
+- **Priority:** High
+- **Complexity:** Easy
+
+**Quantization:**
+
+```c
+dct_quantize / dct_quantize_trellis
+```
+
+- **Usage:** Encoding
+- **Priority:** High / Medium
+- **Complexity:** Difficult
+- **Note:** Trellis quantization is slower, less commonly used
+
+**Dequantization:**
+
+```c
+dct_unquantize_mpeg1
+dct_unquantize_mpeg2
+dct_unquantize_h263
+```
+
+- **Usage:** Codec-specific decoding/encoding
+- **Priority:** High
+
+### Low Priority Functions
+
+<Warning>
+Don't waste time optimizing these unless you have a specific use case:
+</Warning>
+
+```c
+avg_no_rnd_pixels*          // Unused
+put_mspel8_mc* / wmv2_mspel8*  // WMV2 only (uncommon codec)
+qpel{8,16}_mc??_old_c       // Backward compatibility
+add_bytes / diff_bytes      // HuffYUV only
+dct_sad / quant_psnr        // Rarely used quality metrics
+```
+
+## Optimization Justification
+
+### When to Optimize
+
+<CardGroup cols={2}>
+  <Card title="Always Justified" icon="check">
+    - 0.1%+ speedup for common codecs
+    - No regression in code size/readability
+    - At least one factor improves
+  </Card>
+  <Card title="Sometimes Justified" icon="scale-balanced">
+    - Smaller gains for less common codecs
+    - Trade-offs between speed and maintainability
+  </Card>
+  <Card title="Rarely Justified" icon="xmark">
+    - Obscure codec with minimal usage
+    - Significant complexity increase
+    - Negligible performance gain
+  </Card>
+  <Card title="Goal for Obscure Codecs" icon="code-simple">
+    Keep code clean, small, and readable over raw performance
+  </Card>
+</CardGroup>
+
+### Performance Measurement
+
+```bash
+# Benchmark specific functions
+ffmpeg -benchmark -i input.mp4 -f null -
+
+# Get detailed timing
+ffmpeg -benchmark_all -i input.mp4 -f null -
+```
+
+## Assembly Optimization
+
+### Inline vs External Assembly
+
+<Tabs>
+  <Tab title="Inline Assembly">
+    **When to use:**
+    - Code should be inlined in C function
+    - Small, frequently called functions
+    - Need access to C struct members
+    
+    **Advantages:**
+    - Compiler handles register allocation
+    - Direct access to C variables
+    - Better inlining opportunities
+    
+    **Example:**
+    ```c
+    static inline int sad_inline(const uint8_t *a, const uint8_t *b) {
+        int result;
+        __asm__ (
+            "pxor      %%xmm0, %%xmm0\n"
+            "movdqu    (%1), %%xmm1\n"
+            "movdqu    (%2), %%xmm2\n"
+            "psadbw    %%xmm2, %%xmm1\n"
+            "paddw     %%xmm1, %%xmm0\n"
+            "movd      %%xmm0, %0\n"
+            : "=r"(result)
+            : "r"(a), "r"(b)
+            : XMM_CLOBBERS("xmm0", "xmm1", "xmm2",)
+        );
+        return result;
+    }
+    ```
+  </Tab>
+  <Tab title="External Assembly">
+    **When to use:**
+    - Calls external functions
+    - Large assembly functions
+    - Shared across multiple codecs
+    
+    **Advantages:**
+    - Cleaner separation
+    - Easier to maintain
+    - Can use advanced assembler features
+    
+    **Example:**
+    ```nasm
+    ; x86/sad.asm
+    cglobal pixel_sad_16x16, 4, 4, 5
+        pxor       m0, m0
+    .loop:
+        movdqu     m1, [r0]
+        movdqu     m2, [r1]
+        psadbw     m1, m2
+        paddw      m0, m1
+        add        r0, r2
+        add        r1, r3
+        dec        r4d
+        jg         .loop
+        movd       eax, xmm0
+        RET
+    ```
+  </Tab>
+</Tabs>
+
+### General Assembly Tips
+
+<Warning>
+**Critical Rules:**
+</Warning>
+
+1. **Use assembly loops, not C loops:**
+
+```c
+// Good
+__asm__(
+    "1:                     \n"
+    "  movdqa  (%0), %%xmm0 \n"
+    "  /* process */        \n"
+    "  add     $16, %0      \n"
+    "  dec     %1           \n"
+    "  jg      1b           \n"
+    : "+r"(ptr), "+r"(count)
+);
+
+// Bad
+do {
+    __asm__("movdqa (%0), %%xmm0" : : "r"(ptr));
+    ptr += 16;
+} while(--count);
+```
+
+2. **Mark all clobbered registers:**
+
+```c
+// x86 inline assembly
+__asm__("..." 
+    : /* outputs */
+    : /* inputs */
+    : XMM_CLOBBERS("xmm0", "xmm1",) "eax", "memory"
+);
+```
+
+3. **Don't rely on registers between asm blocks:**
+
+```c
+// Bad - xmm7 may be clobbered
+__asm__("movdqa %0, %%xmm7" :: "m"(src));
+/* other code */
+__asm__("movdqa %%xmm7, %0" : "=m"(dst));
+
+// Good - single asm block
+__asm__(
+    "movdqa   %1, %%xmm7   \n"
+    "/* processing */       \n"
+    "movdqa   %%xmm7, %0   \n"
+    : "=m"(dst)
+    : "m"(src)
+    : XMM_CLOBBERS("xmm7",)
+);
+```
+
+4. **Prefer external asm over intrinsics:**
+
+```c
+// Avoid - compiler-dependent
+__m128i a = _mm_load_si128((__m128i*)ptr);
+__m128i b = _mm_sad_epu8(a, zero);
+
+// Prefer - explicit control
+__asm__("psadbw %1, %0" : "+x"(a) : "x"(zero));
+```
+
+### Alignment Requirements
+
+Many SIMD instructions require aligned data:
+
+```c
+void (*put_pixels_clamped)(
+    const int16_t *block /*align 16*/,
+    uint8_t *pixels /*align 8*/,
+    ptrdiff_t stride
+);
+```
+
+**Ensure alignment:**
+
+```c
+// Declare aligned buffers
+DECLARE_ALIGNED(16, uint8_t, buffer)[256];
+
+// Check alignment at runtime
+if ((uintptr_t)ptr & 15) {
+    // Use unaligned version
+} else {
+    // Use aligned version
+}
+```
+
+## SIMD Optimization Strategies
+
+### Vectorization Patterns
+
+<AccordionGroup>
+  <Accordion title="Horizontal Reduction">
+    Summing elements within a vector:
+    
+    ```c
+    // Sum 8 values in xmm0
+    __asm__(
+        "movhlps   %%xmm0, %%xmm1   \n"  // xmm1 = upper half
+        "paddw     %%xmm1, %%xmm0   \n"  // Add halves
+        "pshufd    $1, %%xmm0, %%xmm1\n"  // Shuffle
+        "paddw     %%xmm1, %%xmm0   \n"  // Add again
+        ::: "xmm0", "xmm1"
+    );
+    ```
+  </Accordion>
+  
+  <Accordion title="Loop Unrolling">
+    Process multiple elements per iteration:
+    
+    ```c
+    // Process 4 blocks per iteration
+    for (int i = 0; i < h; i += 4) {
+        // Process block i
+        // Process block i+1
+        // Process block i+2
+        // Process block i+3
+    }
+    ```
+  </Accordion>
+  
+  <Accordion title="Data Rearrangement">
+    Interleave or deinterleave data for efficient processing:
+    
+    ```c
+    // Deinterleave RGB to planar
+    __asm__(
+        "movdqu      (%0), %%xmm0     \n"  // Load RGB
+        "pshufd      $0x39, %%xmm0, %%xmm1\n"  // Shuffle
+        // Extract R, G, B planes
+    );
+    ```
+  </Accordion>
+  
+  <Accordion title="Predication">
+    Use masks to conditionally process elements:
+    
+    ```c
+    // Clamp values
+    __asm__(
+        "pminsw    %1, %%xmm0    \n"  // min(val, max)
+        "pmaxsw    %2, %%xmm0    \n"  // max(val, min)
+        :: "x"(maxval), "x"(minval)
+    );
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Profiling
+
+### Tools
+
+<Tabs>
+  <Tab title="Linux - perf">
+    ```bash
+    # Record profile
+    perf record -g ffmpeg -i input.mp4 output.mp4
+    
+    # View results
+    perf report
+    
+    # Annotate assembly
+    perf annotate
+    ```
+  </Tab>
+  <Tab title="macOS - Instruments">
+    ```bash
+    # Profile with Instruments
+    instruments -t "Time Profiler" ffmpeg -i input.mp4 output.mp4
+    ```
+  </Tab>
+  <Tab title="Windows - VTune">
+    Use Intel VTune Profiler GUI or command line:
+    ```cmd
+    vtune -collect hotspots -- ffmpeg.exe -i input.mp4 output.mp4
+    ```
+  </Tab>
+  <Tab title="Cross-platform - Valgrind">
+    ```bash
+    # Profile with callgrind
+    valgrind --tool=callgrind ffmpeg -i input.mp4 output.mp4
+    
+    # Visualize with kcachegrind
+    kcachegrind callgrind.out.*
+    ```
+  </Tab>
+</Tabs>
+
+### FFmpeg Built-in Benchmarking
+
+```bash
+# Overall benchmark
+ffmpeg -benchmark -i input.mp4 -f null -
+
+# Per-function timing
+ffmpeg -benchmark_all -i input.mp4 -f null -
+```
+
+## Testing Optimizations
+
+### Correctness Testing
+
+<Steps>
+  <Step title="Use fate tests">
+    ```bash
+    make fate-rsync
+    make fate
+    ```
+  </Step>
+  <Step title="Compare output">
+    ```bash
+    ffmpeg -i input.mp4 reference.yuv
+    ffmpeg -i input.mp4 -cpuflags +sse4 optimized.yuv
+    cmp reference.yuv optimized.yuv
+    ```
+  </Step>
+  <Step title="Checksum validation">
+    ```bash
+    ffmpeg -i input.mp4 -f md5 -
+    ```
+  </Step>
+</Steps>
+
+### Performance Testing
+
+```bash
+# Disable optimization to get baseline
+ffmpeg -cpuflags 0 -i input.mp4 -f null - 2>&1 | grep bench
+
+# Test with optimization
+ffmpeg -cpuflags +sse4 -i input.mp4 -f null - 2>&1 | grep bench
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Profile First" icon="chart-line">
+    Always profile before optimizing to find real bottlenecks
+  </Card>
+  <Card title="Test Correctness" icon="vial">
+    Verify optimized code produces identical output
+  </Card>
+  <Card title="Measure Impact" icon="gauge">
+    Quantify performance improvement objectively
+  </Card>
+  <Card title="Document Assumptions" icon="book">
+    Note alignment requirements and constraints
+  </Card>
+  <Card title="Handle Edge Cases" icon="triangle-exclamation">
+    Ensure correct behavior for unusual inputs
+  </Card>
+  <Card title="Maintain Readability" icon="glasses">
+    Balance optimization with code maintainability
+  </Card>
+</CardGroup>
+
+## Additional Resources
+
+<CardGroup cols={2}>
+  <Card title="Architecture Guide" href="/development/architecture" icon="diagram-project">
+    Understanding FFmpeg's structure
+  </Card>
+  <Card title="Multithreading" href="/development/multithreading" icon="gears">
+    Parallelization strategies
+  </Card>
+  <Card title="x86 Optimization" href="https://www.agner.org/optimize/" icon="microchip">
+    Agner Fog's optimization guides
+  </Card>
+  <Card title="Intel Intrinsics" href="https://www.intel.com/content/www/us/en/docs/intrinsics-guide/" icon="book-open">
+    SIMD intrinsics reference
+  </Card>
+</CardGroup>

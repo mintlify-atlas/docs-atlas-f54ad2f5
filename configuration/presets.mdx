@@ -1,0 +1,546 @@
+---
+title: Preset Configurations
+description: Use and create preset files for consistent encoder configurations
+---
+
+FFmpeg supports preset files that contain predefined encoder settings. Presets allow you to save and reuse common encoding configurations without typing all options every time.
+
+## What Are Presets?
+
+Presets are text files containing encoder options in a simple key-value format. They allow you to:
+
+- Save complex encoder configurations
+- Maintain consistent encoding settings across projects
+- Share encoding configurations between users
+- Simplify command-line arguments
+
+## Built-in Presets
+
+FFmpeg includes several built-in presets for the libvpx (VP8/VP9) encoder:
+
+### Available Built-in Presets
+
+<Accordion title="libvpx-360p">
+  Low-resolution VP8 encoding preset optimized for 360p video.
+  
+  ```text
+  vcodec=libvpx
+  g=120
+  lag-in-frames=16
+  deadline=good
+  cpu-used=0
+  vprofile=0
+  qmax=63
+  qmin=0
+  b=768k
+  maxrate=1.5M
+  minrate=40k
+  auto-alt-ref=1
+  arnr-maxframes=7
+  arnr-strength=5
+  arnr-type=centered
+  ```
+  
+  **Use case:** Low-bandwidth streaming, mobile devices
+</Accordion>
+
+<Accordion title="libvpx-720p">
+  HD-ready VP8 encoding preset optimized for 720p video.
+  
+  ```text
+  vcodec=libvpx
+  g=120
+  lag-in-frames=16
+  deadline=good
+  cpu-used=0
+  vprofile=0
+  qmax=51
+  qmin=11
+  slices=4
+  b=2M
+  maxrate=24M
+  minrate=100k
+  auto-alt-ref=1
+  arnr-maxframes=7
+  arnr-strength=5
+  arnr-type=centered
+  ```
+  
+  **Use case:** HD video streaming, web video
+</Accordion>
+
+<Accordion title="libvpx-720p50_60">
+  High frame rate VP8 encoding preset for 720p50/720p60 video.
+  
+  ```text
+  vcodec=libvpx
+  g=120
+  lag-in-frames=25
+  deadline=good
+  cpu-used=0
+  vprofile=0
+  qmax=51
+  qmin=11
+  slices=4
+  b=2M
+  maxrate=24M
+  minrate=100k
+  auto-alt-ref=1
+  arnr-maxframes=7
+  arnr-strength=5
+  arnr-type=centered
+  ```
+  
+  **Use case:** High frame rate sports, gaming videos
+</Accordion>
+
+<Accordion title="libvpx-1080p">
+  Full HD VP8 encoding preset optimized for 1080p video.
+  
+  ```text
+  vcodec=libvpx
+  g=120
+  lag-in-frames=16
+  deadline=good
+  cpu-used=0
+  vprofile=1
+  qmax=51
+  qmin=11
+  slices=4
+  b=2M
+  maxrate=24M
+  minrate=100k
+  auto-alt-ref=1
+  arnr-maxframes=7
+  arnr-strength=5
+  arnr-type=centered
+  ```
+  
+  **Use case:** Full HD streaming, high-quality web video
+</Accordion>
+
+<Accordion title="libvpx-1080p50_60">
+  High frame rate VP8 encoding preset for 1080p50/1080p60 video.
+  
+  ```text
+  vcodec=libvpx
+  g=120
+  lag-in-frames=25
+  deadline=good
+  cpu-used=0
+  vprofile=1
+  qmax=51
+  qmin=11
+  slices=4
+  b=2M
+  maxrate=24M
+  minrate=100k
+  auto-alt-ref=1
+  arnr-maxframes=7
+  arnr-strength=5
+  arnr-type=centered
+  ```
+  
+  **Use case:** High frame rate Full HD content
+</Accordion>
+
+## Using Presets
+
+### With Built-in Presets
+
+```bash
+# Use a built-in libvpx preset
+ffmpeg -i input.mp4 -vpre libvpx-1080p output.webm
+
+# Combine preset with additional options
+ffmpeg -i input.mp4 -vpre libvpx-720p -b:a 128k output.webm
+```
+
+### With Custom Presets
+
+```bash
+# Use a custom preset file
+ffmpeg -i input.mp4 -vpre /path/to/custom-preset.ffpreset output.mp4
+
+# Use preset from default locations
+ffmpeg -i input.mp4 -vpre my-h264-preset output.mp4
+```
+
+<Note>
+FFmpeg searches for preset files in:
+1. `$FFMPEG_DATADIR/presets/` (if set)
+2. `$HOME/.ffmpeg/` (user presets)
+3. `/usr/local/share/ffmpeg/presets/` (system presets)
+</Note>
+
+## Preset File Format
+
+Preset files use a simple text format with one option per line:
+
+```text
+# Comments start with hash
+option=value
+another-option=value
+
+# Blank lines are ignored
+```
+
+### Understanding Preset Options
+
+<Accordion title="Common Video Encoder Options">
+  - `vcodec` - Video codec name (e.g., libx264, libvpx, libx265)
+  - `g` - GOP (Group of Pictures) size, keyframe interval
+  - `b` - Target bitrate (e.g., 2M for 2 Mbps)
+  - `maxrate` - Maximum bitrate for VBV buffer
+  - `minrate` - Minimum bitrate for VBV buffer
+  - `qmin` - Minimum quantizer (lower = higher quality)
+  - `qmax` - Maximum quantizer (higher = lower quality)
+  - `preset` - Encoding speed preset (ultrafast to veryslow)
+  - `crf` - Constant Rate Factor (quality-based encoding)
+</Accordion>
+
+<Accordion title="libvpx Specific Options">
+  - `deadline` - Encoding deadline (best, good, realtime)
+  - `cpu-used` - CPU efficiency vs quality trade-off (0-5)
+  - `lag-in-frames` - Number of frames to look ahead
+  - `auto-alt-ref` - Enable alternate reference frames
+  - `arnr-maxframes` - Alt-ref noise reduction max frame count
+  - `arnr-strength` - Alt-ref noise reduction filter strength
+  - `arnr-type` - Alt-ref noise reduction filter type
+  - `slices` - Number of slices for parallel encoding
+  - `vprofile` - VP8 profile (0 or 1)
+</Accordion>
+
+## Creating Custom Presets
+
+### H.264 High-Quality Preset
+
+Create `~/.ffmpeg/h264-high-quality.ffpreset`:
+
+```text
+# H.264 High Quality Preset
+# For archival and high-quality streaming
+
+vcodec=libx264
+preset=slow
+crf=18
+level=4.1
+profile=high
+
+# Advanced options
+me_method=umh
+subq=10
+me_range=24
+g=250
+keyint_min=25
+sc_threshold=40
+i_qfactor=0.71
+qcomp=0.6
+
+# B-frames
+bf=16
+b_strategy=2
+b_adapt=2
+
+# References
+refs=6
+
+# Deblocking
+deblock=-1:-1
+
+# Analysis
+flags=+loop+cgop
+flags2=+mixed_refs+wpred+dct8x8+fastpskip
+```
+
+Usage:
+```bash
+ffmpeg -i input.mp4 -vpre h264-high-quality -c:a aac -b:a 192k output.mp4
+```
+
+### H.264 Fast Encoding Preset
+
+Create `~/.ffmpeg/h264-fast.ffpreset`:
+
+```text
+# H.264 Fast Encoding Preset
+# For quick conversions with acceptable quality
+
+vcodec=libx264
+preset=veryfast
+crf=23
+level=4.0
+profile=main
+
+# Fast encoding options
+me_method=hex
+subq=2
+me_range=16
+g=250
+bf=3
+refs=2
+
+# Disable slow features
+flags2=+fastpskip-mixed_refs
+```
+
+Usage:
+```bash
+ffmpeg -i input.mp4 -vpre h264-fast output.mp4
+```
+
+### Web Streaming Preset
+
+Create `~/.ffmpeg/web-streaming.ffpreset`:
+
+```text
+# Web Streaming Optimized Preset
+# Good quality for web delivery
+
+vcodec=libx264
+preset=medium
+crf=23
+level=4.0
+profile=high
+
+# Streaming optimizations
+movflags=+faststart
+g=120
+keyint_min=60
+sc_threshold=0
+
+# Quality/speed balance
+me_method=hex
+subq=7
+me_range=16
+bf=3
+refs=3
+
+# Compression
+flags=+loop
+flags2=+mixed_refs+wpred+dct8x8
+```
+
+Usage:
+```bash
+ffmpeg -i input.mp4 -vpre web-streaming -c:a aac -b:a 128k output.mp4
+```
+
+### Two-Pass Encoding Preset
+
+Create `~/.ffmpeg/h264-2pass.ffpreset`:
+
+```text
+# H.264 Two-Pass Encoding
+# For precise bitrate control
+
+vcodec=libx264
+preset=slow
+level=4.1
+profile=high
+
+# Two-pass specific
+pass=1
+fastfirstpass=1
+
+# Target bitrate (override on command line)
+b=5M
+maxrate=5M
+bufsize=10M
+
+# Quality settings
+me_method=umh
+subq=8
+me_range=16
+g=250
+bf=8
+refs=4
+```
+
+Usage:
+```bash
+# First pass
+ffmpeg -i input.mp4 -vpre h264-2pass -pass 1 -f null /dev/null
+
+# Second pass (update pass=2 in preset or override)
+ffmpeg -i input.mp4 -vpre h264-2pass -pass 2 output.mp4
+```
+
+<Warning>
+Two-pass encoding requires running FFmpeg twice. The first pass analyzes the video, and the second pass performs the actual encoding.
+</Warning>
+
+## Codec-Specific Presets
+
+### HEVC/H.265 Preset
+
+Create `~/.ffmpeg/hevc-quality.ffpreset`:
+
+```text
+# HEVC/H.265 High Quality
+vcodec=libx265
+preset=slow
+crf=20
+
+# HEVC specific
+x265-params=level=5.1:profile=main10:me=star:subme=5:ref=6
+```
+
+### VP9 Preset
+
+Create `~/.ffmpeg/vp9-quality.ffpreset`:
+
+```text
+# VP9 High Quality
+vcodec=libvp9
+b=0
+crf=30
+
+# VP9 specific
+deadline=good
+cpu-used=1
+row-mt=1
+tile-columns=2
+frame-parallel=0
+auto-alt-ref=1
+lag-in-frames=25
+arn-strength=4
+```
+
+### AV1 Preset
+
+Create `~/.ffmpeg/av1-quality.ffpreset`:
+
+```text
+# AV1 High Quality (libaom)
+vcodec=libaom-av1
+b=0
+crf=30
+
+# AV1 specific
+cpu-used=4
+tile-columns=1
+tile-rows=0
+row-mt=1
+```
+
+## Audio Presets
+
+Create `~/.ffmpeg/audio-high.ffpreset`:
+
+```text
+# High Quality Audio
+acodec=libopus
+b:a=256k
+
+# Opus specific
+application=audio
+compression_level=10
+frame_duration=20
+packet_loss=0
+```
+
+## Overriding Preset Options
+
+You can override preset options on the command line:
+
+```bash
+# Use preset but override CRF
+ffmpeg -i input.mp4 -vpre h264-high-quality -crf 20 output.mp4
+
+# Use preset but override bitrate
+ffmpeg -i input.mp4 -vpre libvpx-1080p -b:v 4M output.webm
+
+# Combine multiple presets
+ffmpeg -i input.mp4 -vpre h264-fast -apre audio-high output.mp4
+```
+
+## Best Practices
+
+<Accordion title="Preset Organization">
+  1. **Name presets clearly** - Use descriptive names that indicate codec, quality level, and use case
+  2. **Add comments** - Document what each preset is for and when to use it
+  3. **Version presets** - Include version numbers or dates for evolving presets
+  4. **Group by codec** - Organize presets by codec family
+  5. **Test thoroughly** - Verify presets work with your content before production use
+</Accordion>
+
+<Accordion title="Performance Considerations">
+  - Faster presets (veryfast, fast) sacrifice quality for speed
+  - Slower presets (slow, veryslow) provide better compression
+  - Use `cpu-used` and similar options to balance speed vs quality
+  - Consider hardware acceleration for production workloads
+</Accordion>
+
+<Note>
+Preset options are applied in order. Command-line options specified after `-vpre` will override preset values.
+</Note>
+
+## Troubleshooting
+
+### Preset Not Found
+
+```bash
+# Check preset search paths
+ffmpeg -v verbose 2>&1 | grep preset
+
+# Specify full path
+ffmpeg -i input.mp4 -vpre /full/path/to/preset.ffpreset output.mp4
+```
+
+### Invalid Options in Preset
+
+```bash
+# Test preset validity
+ffmpeg -h encoder=libx264 | grep "option-name"
+
+# Use verbose logging to see which options are applied
+ffmpeg -v verbose -vpre my-preset -i input.mp4 output.mp4
+```
+
+### Conflicting Options
+
+If command-line options conflict with preset options:
+
+1. Command-line options take precedence
+2. Later `-vpre` options override earlier ones
+3. Use `-v verbose` to see final option values
+
+## Examples
+
+### Production Encoding Pipeline
+
+```bash
+#!/bin/bash
+# Encode with consistent settings
+
+for file in *.mp4; do
+    ffmpeg -i "$file" \
+        -vpre h264-high-quality \
+        -apre audio-high \
+        -movflags +faststart \
+        "encoded/${file%.mp4}_encoded.mp4"
+done
+```
+
+### Multi-Quality Encoding
+
+```bash
+# Generate multiple quality versions
+ffmpeg -i input.mp4 \
+    -vpre libvpx-360p -s 640x360 output_360p.webm \
+    -vpre libvpx-720p -s 1280x720 output_720p.webm \
+    -vpre libvpx-1080p -s 1920x1080 output_1080p.webm
+```
+
+### Sharing Presets
+
+To share presets with your team:
+
+```bash
+# Export presets
+tar czf ffmpeg-presets.tar.gz ~/.ffmpeg/*.ffpreset
+
+# Import presets
+tar xzf ffmpeg-presets.tar.gz -C ~/
+```

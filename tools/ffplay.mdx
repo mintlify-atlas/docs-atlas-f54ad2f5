@@ -1,0 +1,392 @@
+---
+title: 'ffplay'
+description: 'Simple multimedia player based on FFmpeg libraries'
+---
+
+## Overview
+
+`ffplay` is a minimalistic multimedia player built on the FFmpeg libraries and SDL (Simple DirectMedia Layer). It provides a simple way to play audio and video files with minimal overhead.
+
+<Note>
+ffplay is described as a "simple media player based on the FFmpeg libraries" and was first released in 2003.
+</Note>
+
+## Basic Syntax
+
+```bash
+ffplay [options] input_url
+```
+
+## Playback Options
+
+<ParamField path="input_url" type="string" required>
+  Input file or URL to play
+  
+  **Examples:** `video.mp4`, `http://example.com/stream.m3u8`, `rtsp://camera.local/stream`
+</ParamField>
+
+<ParamField path="-f" type="string">
+  Force input format
+  
+  **Example:** `-f mp4`
+</ParamField>
+
+<ParamField path="-codec" type="string">
+  Force decoder for specific stream type
+  
+  **Variants:**
+  - `-vcodec` - Video codec
+  - `-acodec` - Audio codec
+  - `-scodec` - Subtitle codec
+</ParamField>
+
+### Display Options
+
+<ParamField path="-x" type="integer">
+  Force displayed width
+  
+  **Default:** 640
+</ParamField>
+
+<ParamField path="-y" type="integer">
+  Force displayed height
+  
+  **Default:** 480
+</ParamField>
+
+<ParamField path="-fs" type="boolean">
+  Start in fullscreen mode
+</ParamField>
+
+<ParamField path="-an" type="boolean">
+  Disable audio
+</ParamField>
+
+<ParamField path="-vn" type="boolean">
+  Disable video
+</ParamField>
+
+<ParamField path="-sn" type="boolean">
+  Disable subtitles
+</ParamField>
+
+<ParamField path="-ss" type="time">
+  Seek to specified position at start
+  
+  **Example:** `-ss 00:01:30`
+</ParamField>
+
+<ParamField path="-t" type="duration">
+  Play duration in seconds
+  
+  **Example:** `-t 60`
+</ParamField>
+
+<ParamField path="-nodisp" type="boolean">
+  Disable graphical display (audio only)
+</ParamField>
+
+<ParamField path="-noborder" type="boolean">
+  Borderless window
+</ParamField>
+
+<ParamField path="-alwaysontop" type="boolean">
+  Window always on top
+</ParamField>
+
+### Audio/Video Sync
+
+<ParamField path="-sync" type="string">
+  Set A/V sync type
+  
+  **Values:**
+  - `audio` - Sync to audio clock (default)
+  - `video` - Sync to video clock
+  - `ext` - Sync to external clock
+</ParamField>
+
+<ParamField path="-autoexit" type="boolean">
+  Exit when playback finishes
+</ParamField>
+
+<ParamField path="-exitonkeydown" type="boolean">
+  Exit on any key press
+</ParamField>
+
+<ParamField path="-exitonmousedown" type="boolean">
+  Exit on any mouse button press
+</ParamField>
+
+### Advanced Playback
+
+<ParamField path="-loop" type="integer">
+  Set number of times to loop playback
+  
+  **Default:** 1 (loop indefinitely: 0)
+</ParamField>
+
+<ParamField path="-framedrop" type="boolean">
+  Drop video frames if behind
+  
+  **Default:** Enabled for non-reference frames
+</ParamField>
+
+<ParamField path="-infbuf" type="boolean">
+  Enable infinite buffer (for realtime streams)
+</ParamField>
+
+<ParamField path="-window_title" type="string">
+  Set window title
+  
+  **Default:** Input filename
+</ParamField>
+
+<ParamField path="-showmode" type="string">
+  Set initial show mode
+  
+  **Values:**
+  - `0`, `video` - Show video
+  - `1`, `waves` - Show audio waves
+  - `2`, `rdft` - Show audio frequency band using RDFT
+</ParamField>
+
+### Filter Options
+
+<ParamField path="-vf" type="string">
+  Video filters
+  
+  **Example:** `-vf "scale=1280:720"`
+</ParamField>
+
+<ParamField path="-af" type="string">
+  Audio filters
+  
+  **Example:** `-af "volume=0.5"`
+</ParamField>
+
+### Hardware Acceleration
+
+<ParamField path="-hwaccel" type="string">
+  Use hardware acceleration method
+  
+  **Examples:** `vaapi`, `cuda`, `qsv`, `videotoolbox`
+</ParamField>
+
+<ParamField path="-vulkan" type="boolean">
+  Enable Vulkan renderer
+</ParamField>
+
+## Keyboard Shortcuts
+
+ffplay supports numerous keyboard shortcuts for controlling playback:
+
+<AccordionGroup>
+  <Accordion title="Playback Control">
+    - **q, ESC** - Quit
+    - **Space, p** - Pause/Resume
+    - **m** - Mute/Unmute
+    - **9, 0** - Decrease/Increase volume
+    - **/, *** - Decrease/Increase volume (numpad)
+  </Accordion>
+
+  <Accordion title="Seeking">
+    - **Left arrow** - Seek backward 10 seconds
+    - **Right arrow** - Seek forward 10 seconds
+    - **Down arrow** - Seek backward 1 minute
+    - **Up arrow** - Seek forward 1 minute
+    - **Page Down** - Seek to previous chapter
+    - **Page Up** - Seek to next chapter
+    - **Mouse click** - Seek to percentage in file (relative to window width)
+  </Accordion>
+
+  <Accordion title="Display Modes">
+    - **f** - Toggle fullscreen
+    - **w** - Cycle video display modes (video/waves/rdft)
+    - **s** - Step to next frame (pause if playing)
+    - **t** - Cycle subtitle display
+    - **c** - Cycle program/channel
+    - **v** - Cycle video streams
+    - **a** - Cycle audio streams
+  </Accordion>
+
+  <Accordion title="Debug & Info">
+    - **i** - Toggle stats display
+    - **d** - Cycle through deinterlacing modes
+  </Accordion>
+</AccordionGroup>
+
+## Real-World Examples
+
+### Play a Video File
+
+```bash
+ffplay video.mp4
+```
+
+### Play Audio Only
+
+```bash
+ffplay -vn audio.mp3
+```
+
+### Play with Volume Adjustment
+
+```bash
+ffplay -af "volume=0.5" video.mp4
+```
+
+### Play in Fullscreen
+
+```bash
+ffplay -fs video.mp4
+```
+
+### Play and Auto-Exit
+
+```bash
+ffplay -autoexit video.mp4
+```
+
+### Play from Network Stream
+
+<CodeGroup>
+```bash HTTP Live Streaming
+ffplay http://example.com/stream.m3u8
+```
+
+```bash RTSP Stream
+ffplay rtsp://camera.local:554/stream
+```
+
+```bash RTMP Stream
+ffplay rtmp://server.com/live/stream
+```
+</CodeGroup>
+
+### Play with Specific Start Time
+
+```bash
+ffplay -ss 00:05:00 video.mp4
+```
+
+### Loop Video Indefinitely
+
+```bash
+ffplay -loop 0 video.mp4
+```
+
+### Display Audio Waveform
+
+```bash
+ffplay -showmode waves audio.mp3
+```
+
+### Display Audio Spectrum
+
+```bash
+ffplay -showmode rdft audio.mp3
+```
+
+### Play with Custom Window Size
+
+```bash
+ffplay -x 1280 -y 720 video.mp4
+```
+
+### Play Scaled Video
+
+```bash
+ffplay -vf "scale=1280:720" video.mp4
+```
+
+### Test Pattern (No Input File)
+
+```bash
+ffplay -f lavfi -i testsrc=size=1280x720:rate=30
+```
+
+### Visualize Audio Input
+
+```bash
+ffplay -f lavfi -i "amovie=audio.mp3,asplit[a][out1];[a]showwaves[out0]"
+```
+
+## Performance Considerations
+
+<CardGroup cols={2}>
+  <Card title="Low Latency" icon="gauge-high">
+    Use `-fflags nobuffer -flags low_delay` for minimal latency in live streams
+  </Card>
+  
+  <Card title="Frame Dropping" icon="droplet">
+    Disable with `-framedrop 0` for smooth playback on capable hardware
+  </Card>
+  
+  <Card title="Buffer Size" icon="database">
+    Use `-infbuf` for infinite buffering on unstable network streams
+  </Card>
+  
+  <Card title="Threading" icon="cpu">
+    Use `-threads` to control decoder thread count
+  </Card>
+</CardGroup>
+
+## Display Modes
+
+ffplay supports three display modes (cycle with `w` key):
+
+<Tabs>
+  <Tab title="Video Mode">
+    Standard video display - shows video frames as they are decoded
+  </Tab>
+  
+  <Tab title="Waves Mode">
+    Audio waveform visualization - displays audio samples as oscilloscope-style waves
+  </Tab>
+  
+  <Tab title="RDFT Mode">
+    Audio spectrum visualization - shows frequency analysis using Real Discrete Fourier Transform
+  </Tab>
+</Tabs>
+
+## Source Code Reference
+
+Key implementation details from the source code:
+
+- **Program Birth Year:** 2003 (`fftools/ffplay.c:63`)
+- **SDL Integration:** Uses SDL2 for rendering (`fftools/ffplay.c:55`)
+- **Queue Sizes:** Max queue size is 15MB (`fftools/ffplay.c:65`)
+- **Sync Thresholds:** AV sync threshold between 0.04 and 0.1 (`fftools/ffplay.c:79-81`)
+- **Volume Step:** 0.75 dB per volume change (`fftools/ffplay.c:76`)
+
+<Warning>
+ffplay is designed for testing and development purposes. For production playback applications, consider using dedicated media players or integrating FFmpeg libraries directly.
+</Warning>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Video stuttering or dropping frames">
+    Try disabling frame dropping: `ffplay -framedrop 0 video.mp4`
+    
+    Or use hardware acceleration: `ffplay -hwaccel auto video.mp4`
+  </Accordion>
+
+  <Accordion title="Audio/video out of sync">
+    Explicitly set sync method: `ffplay -sync audio video.mp4`
+  </Accordion>
+
+  <Accordion title="High CPU usage">
+    Enable hardware acceleration: `ffplay -hwaccel cuda video.mp4`
+  </Accordion>
+
+  <Accordion title="Buffering issues with network streams">
+    Use infinite buffer: `ffplay -infbuf http://stream.url`
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [FFmpeg](/tools/ffmpeg) - Universal media converter
+- [FFprobe](/tools/ffprobe) - Media analysis tool
+- [Additional Tools](/tools/additional-tools) - Other utilities

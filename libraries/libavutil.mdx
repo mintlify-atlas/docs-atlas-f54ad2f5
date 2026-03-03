@@ -1,0 +1,671 @@
+---
+title: libavutil
+description: Common utility library providing essential functions for all FFmpeg libraries
+---
+
+libavutil is the common utility library that provides core functionality used by all other FFmpeg libraries. It includes mathematical functions, data structures, cryptographic functions, and various helper utilities.
+
+## Purpose and Capabilities
+
+libavutil provides:
+
+- **Data Structures**: AVFrame, AVBuffer, AVDictionary, AVChannelLayout
+- **Mathematics**: Rational numbers, fixed-point arithmetic, random numbers
+- **Cryptography**: AES, MD5, SHA, CRC, Adler-32
+- **Memory Management**: Aligned allocation, reference counting, buffer pools
+- **Pixel/Sample Formats**: Format definitions and conversions
+- **Logging**: Unified logging system
+- **Error Handling**: Error code definitions and utilities
+- **Time Utilities**: Timestamp handling and conversions
+- **CPU Detection**: Runtime CPU capability detection
+
+## Core Data Structures
+
+### AVFrame
+
+Represents a single frame of audio or video data.
+
+```c
+typedef struct AVFrame {
+    uint8_t *data[AV_NUM_DATA_POINTERS];  // Data pointers
+    int linesize[AV_NUM_DATA_POINTERS];   // Line sizes
+    int width, height;                     // Video dimensions
+    int nb_samples;                        // Audio sample count
+    int format;                            // Pixel or sample format
+    int64_t pts;                          // Presentation timestamp
+    AVRational time_base;                 // Time base
+    int sample_rate;                      // Audio sample rate
+    AVChannelLayout ch_layout;            // Channel layout
+    // ... many more fields
+} AVFrame;
+```
+
+#### AVFrame Functions
+
+**av_frame_alloc()** - Allocates an AVFrame.
+
+```c
+AVFrame *av_frame_alloc(void);
+```
+
+**av_frame_free()** - Frees the frame and associated data.
+
+```c
+void av_frame_free(AVFrame **frame);
+```
+
+**av_frame_get_buffer()** - Allocates buffer for frame data.
+
+```c
+int av_frame_get_buffer(AVFrame *frame, int align);
+```
+
+**Example:**
+```c
+AVFrame *frame = av_frame_alloc();
+if (!frame)
+    return AVERROR(ENOMEM);
+
+// Set frame properties
+frame->format = AV_PIX_FMT_YUV420P;
+frame->width = 1920;
+frame->height = 1080;
+
+// Allocate buffer
+if (av_frame_get_buffer(frame, 0) < 0) {
+    av_frame_free(&frame);
+    return -1;
+}
+
+// Use frame...
+
+av_frame_free(&frame);
+```
+
+**av_frame_ref()** - Creates a reference to a frame.
+
+```c
+int av_frame_ref(AVFrame *dst, const AVFrame *src);
+```
+
+**av_frame_unref()** - Unreferences frame data.
+
+```c
+void av_frame_unref(AVFrame *frame);
+```
+
+**av_frame_clone()** - Creates a reference-counted clone.
+
+```c
+AVFrame *av_frame_clone(const AVFrame *src);
+```
+
+### AVDictionary
+
+Key-value storage for options and metadata.
+
+**av_dict_set()** - Sets a value in the dictionary.
+
+```c
+int av_dict_set(AVDictionary **pm, const char *key, 
+                const char *value, int flags);
+```
+
+**Example:**
+```c
+AVDictionary *options = NULL;
+av_dict_set(&options, "preset", "ultrafast", 0);
+av_dict_set(&options, "crf", "23", 0);
+
+// Use options...
+
+av_dict_free(&options);
+```
+
+**av_dict_get()** - Gets a value from the dictionary.
+
+```c
+AVDictionaryEntry *av_dict_get(const AVDictionary *m, 
+                               const char *key,
+                               const AVDictionaryEntry *prev, 
+                               int flags);
+```
+
+**av_dict_iterate()** - Iterates over dictionary entries.
+
+```c
+const AVDictionaryEntry *av_dict_iterate(const AVDictionary *m,
+                                          const AVDictionaryEntry *prev);
+```
+
+**Example:**
+```c
+const AVDictionaryEntry *entry = NULL;
+while ((entry = av_dict_iterate(dict, entry))) {
+    printf("%s = %s\n", entry->key, entry->value);
+}
+```
+
+### AVBuffer
+
+Reference-counted memory buffer.
+
+**av_buffer_alloc()** - Allocates a reference-counted buffer.
+
+```c
+AVBufferRef *av_buffer_alloc(size_t size);
+```
+
+**av_buffer_ref()** - Creates a new reference to the buffer.
+
+```c
+AVBufferRef *av_buffer_ref(const AVBufferRef *buf);
+```
+
+**av_buffer_unref()** - Frees a reference to the buffer.
+
+```c
+void av_buffer_unref(AVBufferRef **buf);
+```
+
+## Memory Management
+
+### Allocation Functions
+
+**av_malloc()** - Allocates aligned memory.
+
+```c
+void *av_malloc(size_t size);
+```
+
+**av_mallocz()** - Allocates zero-initialized memory.
+
+```c
+void *av_mallocz(size_t size);
+```
+
+**av_realloc()** - Reallocates memory.
+
+```c
+void *av_realloc(void *ptr, size_t size);
+```
+
+**av_free()** - Frees allocated memory.
+
+```c
+void av_free(void *ptr);
+```
+
+**av_freep()** - Frees and sets pointer to NULL.
+
+```c
+void av_freep(void *ptr);
+```
+
+**Example:**
+```c
+uint8_t *buffer = av_malloc(1024);
+if (!buffer)
+    return AVERROR(ENOMEM);
+
+// Use buffer...
+
+av_freep(&buffer); // buffer is set to NULL
+```
+
+### Sample Manipulation
+
+**av_samples_alloc()** - Allocates audio sample buffer.
+
+```c
+int av_samples_alloc(uint8_t **audio_data, int *linesize, 
+                    int nb_channels, int nb_samples,
+                    enum AVSampleFormat sample_fmt, int align);
+```
+
+**Example:**
+```c
+uint8_t *audio_data;
+int linesize;
+int ret = av_samples_alloc(&audio_data, &linesize, 2, 1024,
+                          AV_SAMPLE_FMT_S16, 0);
+if (ret < 0)
+    return ret;
+
+// Use audio buffer...
+
+av_freep(&audio_data);
+```
+
+## Pixel and Sample Formats
+
+### Pixel Formats
+
+Common video pixel formats:
+
+```c
+enum AVPixelFormat {
+    AV_PIX_FMT_YUV420P,   // Planar YUV 4:2:0
+    AV_PIX_FMT_YUV422P,   // Planar YUV 4:2:2
+    AV_PIX_FMT_YUV444P,   // Planar YUV 4:4:4
+    AV_PIX_FMT_RGB24,     // Packed RGB 8:8:8
+    AV_PIX_FMT_RGBA,      // Packed RGBA 8:8:8:8
+    AV_PIX_FMT_NV12,      // Planar YUV 4:2:0 (Y + UV interleaved)
+    // ... many more
+};
+```
+
+**av_get_pix_fmt_name()** - Gets pixel format name.
+
+```c
+const char *av_get_pix_fmt_name(enum AVPixelFormat pix_fmt);
+```
+
+**av_get_pix_fmt()** - Gets pixel format from name.
+
+```c
+enum AVPixelFormat av_get_pix_fmt(const char *name);
+```
+
+### Sample Formats
+
+Common audio sample formats:
+
+```c
+enum AVSampleFormat {
+    AV_SAMPLE_FMT_U8,     // Unsigned 8-bit
+    AV_SAMPLE_FMT_S16,    // Signed 16-bit
+    AV_SAMPLE_FMT_S32,    // Signed 32-bit
+    AV_SAMPLE_FMT_FLT,    // Float
+    AV_SAMPLE_FMT_DBL,    // Double
+    AV_SAMPLE_FMT_U8P,    // Unsigned 8-bit planar
+    AV_SAMPLE_FMT_S16P,   // Signed 16-bit planar
+    AV_SAMPLE_FMT_FLTP,   // Float planar
+    // ... more
+};
+```
+
+**av_get_sample_fmt_name()** - Gets sample format name.
+
+```c
+const char *av_get_sample_fmt_name(enum AVSampleFormat sample_fmt);
+```
+
+## Channel Layouts
+
+**AVChannelLayout** represents audio channel configuration.
+
+```c
+typedef struct AVChannelLayout {
+    enum AVChannelOrder order;
+    int nb_channels;
+    // ...
+} AVChannelLayout;
+```
+
+### Common Layouts
+
+```c
+AV_CHANNEL_LAYOUT_MONO         // 1.0
+AV_CHANNEL_LAYOUT_STEREO       // 2.0
+AV_CHANNEL_LAYOUT_5POINT1      // 5.1
+AV_CHANNEL_LAYOUT_7POINT1      // 7.1
+```
+
+**av_channel_layout_copy()** - Copies a channel layout.
+
+```c
+int av_channel_layout_copy(AVChannelLayout *dst, 
+                          const AVChannelLayout *src);
+```
+
+**av_channel_layout_uninit()** - Frees channel layout resources.
+
+```c
+void av_channel_layout_uninit(AVChannelLayout *channel_layout);
+```
+
+## Mathematics
+
+### Rational Numbers
+
+**AVRational** represents fractions.
+
+```c
+typedef struct AVRational {
+    int num; // Numerator
+    int den; // Denominator
+} AVRational;
+```
+
+**av_make_q()** - Creates a rational.
+
+```c
+static inline AVRational av_make_q(int num, int den) {
+    return (AVRational){num, den};
+}
+```
+
+**av_cmp_q()** - Compares two rationals.
+
+```c
+static inline int av_cmp_q(AVRational a, AVRational b);
+```
+
+**av_q2d()** - Converts rational to double.
+
+```c
+static inline double av_q2d(AVRational a) {
+    return a.num / (double)a.den;
+}
+```
+
+**av_rescale_q()** - Rescales a value with different time bases.
+
+```c
+int64_t av_rescale_q(int64_t a, AVRational bq, AVRational cq);
+```
+
+**Example:**
+```c
+// Convert timestamp from one timebase to another
+int64_t pts_in = 1000;
+AVRational tb_in = {1, 25};  // 25 fps
+AVRational tb_out = {1, 90000}; // 90kHz
+
+int64_t pts_out = av_rescale_q(pts_in, tb_in, tb_out);
+printf("PTS: %ld -> %ld\n", pts_in, pts_out);
+```
+
+## Logging
+
+**av_log()** - Logs a message.
+
+```c
+void av_log(void *avcl, int level, const char *fmt, ...);
+```
+
+**Log Levels:**
+```c
+AV_LOG_QUIET    // No output
+AV_LOG_PANIC    // Something went really wrong
+AV_LOG_FATAL    // Fatal error
+AV_LOG_ERROR    // Error
+AV_LOG_WARNING  // Warning
+AV_LOG_INFO     // Informational
+AV_LOG_VERBOSE  // Verbose
+AV_LOG_DEBUG    // Debug
+AV_LOG_TRACE    // Trace
+```
+
+**Example:**
+```c
+av_log(NULL, AV_LOG_ERROR, "Failed to open file: %s\n", filename);
+av_log(ctx, AV_LOG_INFO, "Processing frame %d\n", frame_num);
+```
+
+**av_log_set_level()** - Sets the log level.
+
+```c
+void av_log_set_level(int level);
+```
+
+**av_log_set_callback()** - Sets custom log callback.
+
+```c
+void av_log_set_callback(void (*callback)(void*, int, const char*, va_list));
+```
+
+## Error Handling
+
+**AVERROR()** - Converts errno to FFmpeg error code.
+
+```c
+#define AVERROR(e) (-(e))
+```
+
+**Common Error Codes:**
+```c
+AVERROR(ENOMEM)    // Out of memory
+AVERROR(EINVAL)    // Invalid argument
+AVERROR(EIO)       // I/O error
+AVERROR_EOF        // End of file
+AVERROR(EAGAIN)    // Resource temporarily unavailable
+```
+
+**av_strerror()** - Gets error description.
+
+```c
+int av_strerror(int errnum, char *errbuf, size_t errbuf_size);
+```
+
+**Example:**
+```c
+int ret = some_function();
+if (ret < 0) {
+    char errbuf[AV_ERROR_MAX_STRING_SIZE];
+    av_strerror(ret, errbuf, sizeof(errbuf));
+    fprintf(stderr, "Error: %s\n", errbuf);
+    return ret;
+}
+```
+
+**av_err2str()** - Macro for inline error strings.
+
+```c
+#define av_err2str(errnum) \
+    av_make_error_string((char[AV_ERROR_MAX_STRING_SIZE]){0}, \
+                        AV_ERROR_MAX_STRING_SIZE, errnum)
+```
+
+**Example:**
+```c
+int ret = some_function();
+if (ret < 0) {
+    fprintf(stderr, "Error: %s\n", av_err2str(ret));
+}
+```
+
+## Time Utilities
+
+**AV_TIME_BASE** - Internal time base (1 second).
+
+```c
+#define AV_TIME_BASE 1000000
+```
+
+**av_gettime()** - Gets current time in microseconds.
+
+```c
+int64_t av_gettime(void);
+```
+
+**av_rescale()** - Rescales a 64-bit integer.
+
+```c
+int64_t av_rescale(int64_t a, int64_t b, int64_t c);
+```
+
+**av_rescale_rnd()** - Rescales with specific rounding.
+
+```c
+int64_t av_rescale_rnd(int64_t a, int64_t b, int64_t c, 
+                       enum AVRounding rnd);
+```
+
+**Example:**
+```c
+// Convert 5 seconds to stream timebase
+AVRational stream_tb = {1, 25}; // 25 fps
+int64_t duration = av_rescale_q(5 * AV_TIME_BASE, AV_TIME_BASE_Q, stream_tb);
+printf("5 seconds = %ld frames\n", duration);
+```
+
+## Cryptography
+
+### MD5
+
+```c
+#include <libavutil/md5.h>
+
+struct AVMD5 *md5 = av_md5_alloc();
+if (!md5)
+    return AVERROR(ENOMEM);
+
+av_md5_init(md5);
+av_md5_update(md5, data, len);
+
+uint8_t digest[16];
+av_md5_final(md5, digest);
+av_free(md5);
+```
+
+### SHA
+
+```c
+#include <libavutil/sha.h>
+
+struct AVSHA *sha = av_sha_alloc();
+av_sha_init(sha, 256); // SHA-256
+av_sha_update(sha, data, len);
+
+uint8_t digest[32];
+av_sha_final(sha, digest);
+av_free(sha);
+```
+
+### AES
+
+```c
+#include <libavutil/aes.h>
+
+struct AVAES *aes = av_aes_alloc();
+if (!aes)
+    return AVERROR(ENOMEM);
+
+uint8_t key[16] = {...};
+av_aes_init(aes, key, 128, 0); // 128-bit key, decrypt=0
+
+uint8_t ciphertext[16];
+av_aes_crypt(aes, ciphertext, plaintext, 1, NULL, 0);
+av_free(aes);
+```
+
+## CPU Detection
+
+**av_get_cpu_flags()** - Gets CPU capabilities.
+
+```c
+int av_get_cpu_flags(void);
+```
+
+**CPU Flags:**
+```c
+AV_CPU_FLAG_MMX
+AV_CPU_FLAG_SSE
+AV_CPU_FLAG_SSE2
+AV_CPU_FLAG_SSE3
+AV_CPU_FLAG_AVX
+AV_CPU_FLAG_AVX2
+AV_CPU_FLAG_NEON  // ARM
+```
+
+**Example:**
+```c
+int cpu_flags = av_get_cpu_flags();
+if (cpu_flags & AV_CPU_FLAG_AVX2) {
+    printf("AVX2 supported\n");
+}
+```
+
+## Image Utilities
+
+**av_image_get_buffer_size()** - Calculates buffer size for image.
+
+```c
+int av_image_get_buffer_size(enum AVPixelFormat pix_fmt, 
+                            int width, int height, int align);
+```
+
+**av_image_fill_arrays()** - Fills plane pointers and linesizes.
+
+```c
+int av_image_fill_arrays(uint8_t *dst_data[4], int dst_linesize[4],
+                        const uint8_t *src, enum AVPixelFormat pix_fmt,
+                        int width, int height, int align);
+```
+
+## String Utilities
+
+**av_strdup()** - Duplicates a string.
+
+```c
+char *av_strdup(const char *s);
+```
+
+**av_strndup()** - Duplicates n characters.
+
+```c
+char *av_strndup(const char *s, size_t len);
+```
+
+**av_asprintf()** - Allocates and formats a string.
+
+```c
+char *av_asprintf(const char *fmt, ...);
+```
+
+**Example:**
+```c
+char *str = av_asprintf("Frame %d, PTS %ld", frame_num, pts);
+if (str) {
+    printf("%s\n", str);
+    av_free(str);
+}
+```
+
+## Option System
+
+**av_opt_set()** - Sets an option value.
+
+```c
+int av_opt_set(void *obj, const char *name, const char *val, int search_flags);
+```
+
+**av_opt_set_int()** - Sets an integer option.
+
+```c
+int av_opt_set_int(void *obj, const char *name, int64_t val, int search_flags);
+```
+
+**Example:**
+```c
+av_opt_set_int(ctx, "bitrate", 400000, 0);
+av_opt_set(ctx, "preset", "medium", 0);
+```
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Use Reference Counting">
+    Leverage AVFrame and AVBuffer reference counting to avoid unnecessary data copies. Use `av_frame_ref()` instead of copying frame data.
+  </Accordion>
+  
+  <Accordion title="Check Memory Allocation">
+    Always check return values from allocation functions. FFmpeg functions return NULL or negative values on failure.
+  </Accordion>
+  
+  <Accordion title="Free Resources">
+    Use `av_freep()` instead of `av_free()` to automatically NULL the pointer and prevent use-after-free bugs.
+  </Accordion>
+  
+  <Accordion title="Time Base Conversions">
+    Always use `av_rescale_q()` for timestamp conversions between different time bases to maintain precision.
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [libavcodec](/libraries/libavcodec) - Uses AVFrame and other util structures
+- [libavformat](/libraries/libavformat) - Uses AVDictionary and logging
+- [libavfilter](/libraries/libavfilter) - Processes AVFrame data

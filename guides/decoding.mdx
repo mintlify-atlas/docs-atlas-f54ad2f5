@@ -1,0 +1,391 @@
+---
+title: 'Video Decoding Guide'
+description: 'Learn how to decode video and extract information with FFmpeg'
+---
+
+# Video Decoding Guide
+
+FFmpeg's decoders convert compressed video into raw frames for processing, analysis, or re-encoding.
+
+## Understanding Decoders
+
+Decoders are configured elements that enable playback and processing of multimedia streams. FFmpeg includes native decoders for most formats, with additional support through external libraries.
+
+<Note>
+List all available decoders: `ffmpeg -decoders`
+</Note>
+
+## Basic Decoding
+
+Decoding happens automatically when you specify an output format or processing operation.
+
+### Extract Raw Video
+
+<Steps>
+  <Step title="Extract raw YUV frames">
+    ```bash
+    ffmpeg -i input.mp4 -c:v rawvideo -pix_fmt yuv420p output.yuv
+    ```
+  </Step>
+
+  <Step title="Extract raw RGB frames">
+    ```bash
+    ffmpeg -i input.mp4 -c:v rawvideo -pix_fmt rgb24 output.rgb
+    ```
+  </Step>
+
+  <Step title="Extract individual PNG frames">
+    ```bash
+    ffmpeg -i input.mp4 frame_%04d.png
+    ```
+  </Step>
+</Steps>
+
+## H.264/H.265 Decoding
+
+FFmpeg's native decoders handle H.264 and HEVC efficiently.
+
+```bash Decode H.264
+ffmpeg -i input.mp4 -c:v rawvideo output.yuv
+```
+
+```bash Decode HEVC/H.265
+ffmpeg -i input_hevc.mp4 -c:v rawvideo output.yuv
+```
+
+### Force Specific Decoder
+
+```bash Use native H.264 decoder
+ffmpeg -c:v h264 -i input.mp4 output.avi
+```
+
+```bash Use libdav1d for AV1
+ffmpeg -c:v libdav1d -i input.mkv output.mp4
+```
+
+<Note>
+Explicitly specifying a decoder can improve performance for certain formats.
+</Note>
+
+## AV1 Decoding
+
+FFmpeg supports AV1 decoding through multiple decoders.
+
+### Using libdav1d
+
+libdav1d is a fast, optimized AV1 decoder.
+
+<CodeGroup>
+```bash Basic AV1 decoding
+ffmpeg -c:v libdav1d -i input.webm output.mp4
+```
+
+```bash Control frame buffering
+ffmpeg -c:v libdav1d -max_frame_delay 1 -i input.webm output.mp4
+```
+
+```bash Decode specific operating point
+ffmpeg -c:v libdav1d -operating_point 0 -i input.webm output.mp4
+```
+</CodeGroup>
+
+### libdav1d Options
+
+- `max_frame_delay`: Maximum frames to buffer (0 = auto, lower = less latency)
+- `filmgrain`: Apply film grain if present in bitstream
+- `operating_point`: Select scalable AV1 operating point (0-31)
+- `alllayers`: Output all spatial layers
+
+<Warning>
+Film grain synthesis increases decoding time but preserves artistic intent in the encoded video.
+</Warning>
+
+## Decoder Thread Control
+
+Optimize decoding performance with threading options.
+
+```bash Auto thread detection
+ffmpeg -threads 0 -i input.mp4 output.avi
+```
+
+```bash Specific thread count
+ffmpeg -threads 4 -i input.mp4 output.avi
+```
+
+```bash Slice-level threading for H.264
+ffmpeg -threads 8 -thread_type slice -i input.mp4 output.avi
+```
+
+### Thread Types
+
+- `frame`: Decode multiple frames in parallel
+- `slice`: Decode slices within frames in parallel
+- `slice+frame`: Use both methods (default)
+
+<Note>
+`-threads 0` enables automatic detection of CPU cores and optimal thread allocation.
+</Note>
+
+## Hardware-Accelerated Decoding
+
+Use GPU decoders for better performance and lower CPU usage.
+
+### Intel QSV Decoding
+
+```bash H.264 QSV decode
+ffmpeg -c:v h264_qsv -i input.mp4 output.avi
+```
+
+```bash HEVC QSV decode
+ffmpeg -c:v hevc_qsv -i input.mp4 output.avi
+```
+
+```bash AV1 QSV decode
+ffmpeg -c:v av1_qsv -i input.mp4 output.avi
+```
+
+### VAAPI Decoding (Linux)
+
+<CodeGroup>
+```bash Hardware decode with VAAPI
+ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 -i input.mp4 output.avi
+```
+
+```bash VAAPI decode and encode
+ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 \
+  -i input.mp4 -vf 'format=nv12,hwupload' \
+  -c:v h264_vaapi output.mp4
+```
+</CodeGroup>
+
+### NVIDIA CUVID Decoding
+
+```bash H.264 CUVID
+ffmpeg -c:v h264_cuvid -i input.mp4 output.avi
+```
+
+```bash HEVC CUVID with scaling
+ffmpeg -c:v hevc_cuvid -resize 1280x720 -i input.mp4 output.avi
+```
+
+<Steps>
+  <Step title="Check hardware decoder availability">
+    ```bash
+    ffmpeg -hwaccels
+    ```
+  </Step>
+
+  <Step title="List QSV decoders">
+    ```bash
+    ffmpeg -decoders | grep qsv
+    ```
+  </Step>
+
+  <Step title="Test hardware decode">
+    ```bash
+    ffmpeg -hwaccel qsv -c:v h264_qsv -i input.mp4 -f null -
+    ```
+  </Step>
+</Steps>
+
+## Decode and Analyze
+
+Extract information while decoding.
+
+### Get Frame Information
+
+```bash Show frame data
+ffmpeg -i input.mp4 -vf showinfo -f null -
+```
+
+```bash Extract frame timestamps
+ffmpeg -i input.mp4 -vf "showinfo" -f null - 2>&1 | grep pts_time
+```
+
+### Decode Specific Range
+
+<CodeGroup>
+```bash Start from timestamp
+ffmpeg -ss 00:01:30 -i input.mp4 -frames:v 100 output_%04d.png
+```
+
+```bash Duration-based
+ffmpeg -i input.mp4 -ss 10 -t 5 output.mp4
+```
+
+```bash Frame-accurate seeking
+ffmpeg -i input.mp4 -vf "select=gte(n\,100)" -frames:v 50 out_%04d.png
+```
+</CodeGroup>
+
+## Rawvideo Decoder
+
+Decode raw video data when format information is known.
+
+```bash Decode raw YUV
+ffmpeg -f rawvideo -pix_fmt yuv420p -s 1920x1080 -i input.yuv output.mp4
+```
+
+```bash Decode raw RGB
+ffmpeg -f rawvideo -pix_fmt rgb24 -s 1280x720 -r 30 -i input.rgb output.mp4
+```
+
+**Required parameters:**
+- `-pix_fmt`: Pixel format (yuv420p, rgb24, etc.)
+- `-s`: Frame size (WxH)
+- `-r`: Frame rate (optional)
+
+<Note>
+When decoding raw video, you must specify the pixel format and dimensions explicitly.
+</Note>
+
+## HEVC Multi-View Decoding
+
+FFmpeg supports MV-HEVC for 3D/multi-view content.
+
+```bash Decode all views
+ffmpeg -c:v hevc -view_ids -1 -i input_mv.mp4 output.mp4
+```
+
+```bash Decode specific views
+ffmpeg -c:v hevc -view_ids "0,1" -i input_mv.mp4 output.mp4
+```
+
+### MV-HEVC Options
+
+- `view_ids`: Comma-separated view IDs to decode
+- `-1`: Decode all available views
+- `view_ids_available`: Query available view IDs
+
+## Decoder Error Handling
+
+Control how decoders handle errors.
+
+```bash Ignore decode errors
+ffmpeg -err_detect ignore_err -i corrupted.mp4 output.mp4
+```
+
+```bash Strict error checking
+ffmpeg -err_detect strict -i input.mp4 output.mp4
+```
+
+```bash Continue on missing references
+ffmpeg -err_detect +ignore_err -i damaged.mp4 -c copy repaired.mp4
+```
+
+### Error Detection Flags
+
+- `ignore_err`: Ignore errors and continue
+- `crccheck`: Verify CRC checksums
+- `bitstream`: Check bitstream validity
+- `buffer`: Check buffer boundaries
+- `explode`: Abort on minor errors
+
+<Warning>
+Ignoring errors may result in visual artifacts or corrupted output. Use only when necessary.
+</Warning>
+
+## Audio Decoding
+
+FFmpeg decodes audio formats automatically.
+
+<CodeGroup>
+```bash Decode to WAV
+ffmpeg -i input.mp3 output.wav
+```
+
+```bash Decode AAC
+ffmpeg -i input.m4a -c:a pcm_s16le output.wav
+```
+
+```bash Decode AC-3 to stereo
+ffmpeg -i input.ac3 -ac 2 output.wav
+```
+</CodeGroup>
+
+## Decode Performance Tips
+
+<Steps>
+  <Step title="Use hardware acceleration">
+    Hardware decoders significantly reduce CPU usage.
+    ```bash
+    ffmpeg -hwaccel auto -i input.mp4 output.avi
+    ```
+  </Step>
+
+  <Step title="Optimize thread count">
+    Match threads to your CPU core count.
+    ```bash
+    ffmpeg -threads 8 -i input.mp4 output.avi
+    ```
+  </Step>
+
+  <Step title="Skip unnecessary processing">
+    Use `-c copy` when re-encoding isn't needed.
+    ```bash
+    ffmpeg -i input.mp4 -c copy -ss 10 -t 30 output.mp4
+    ```
+  </Step>
+</Steps>
+
+## Pixel Format Conversion
+
+Convert between pixel formats during decoding.
+
+```bash YUV to RGB
+ffmpeg -i input.mp4 -pix_fmt rgb24 output.avi
+```
+
+```bash 10-bit to 8-bit
+ffmpeg -i input_10bit.mp4 -pix_fmt yuv420p output_8bit.mp4
+```
+
+```bash Keep original format
+ffmpeg -i input.mp4 -pix_fmt yuv444p output.avi
+```
+
+## Common Pixel Formats
+
+| Format | Description | Bits per pixel |
+|--------|-------------|-----------------|
+| `yuv420p` | YUV 4:2:0 planar | 12 |
+| `yuv422p` | YUV 4:2:2 planar | 16 |
+| `yuv444p` | YUV 4:4:4 planar | 24 |
+| `rgb24` | RGB 8-bit | 24 |
+| `rgba` | RGBA 8-bit | 32 |
+| `nv12` | YUV 4:2:0 semi-planar | 12 |
+
+<Note>
+Use `ffmpeg -pix_fmts` to list all supported pixel formats.
+</Note>
+
+## Debugging Decoder Issues
+
+```bash Verbose decoder output
+ffmpeg -v debug -i input.mp4 -f null -
+```
+
+```bash Show packet information
+ffmpeg -i input.mp4 -vf "showinfo" -frames:v 10 -f null -
+```
+
+```bash Check decoder capabilities
+ffmpeg -h decoder=h264
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Encoding" icon="film" href="/guides/encoding">
+    Learn encoding techniques and codecs
+  </Card>
+  <Card title="Hardware Acceleration" icon="microchip" href="/guides/hardware-acceleration">
+    Use GPU decoders for better performance
+  </Card>
+  <Card title="Filtering" icon="filter" href="/guides/filtering">
+    Process decoded frames with filters
+  </Card>
+  <Card title="Format Conversion" icon="repeat" href="/guides/format-conversion">
+    Convert between formats efficiently
+  </Card>
+</CardGroup>

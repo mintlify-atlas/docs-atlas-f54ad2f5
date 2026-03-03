@@ -1,0 +1,771 @@
+---
+title: Video Filters Reference
+description: Complete reference for FFmpeg video filters extracted from libavfilter source code
+---
+
+## Introduction
+
+FFmpeg provides over 300 video filters for processing, analyzing, and transforming video streams. This reference documents filters found in the `libavfilter/vf_*.c` source files.
+
+## Filter Usage
+
+Apply video filters using the `-vf` or `-filter:v` option:
+
+```bash
+ffmpeg -i input.mp4 -vf "scale=1280:720,fps=30" output.mp4
+```
+
+## Scaling and Resizing
+
+### scale
+
+Scale the input video size and/or convert the image format.
+
+**Parameters:**
+- `w`, `width` - Output width (can use expressions)
+- `h`, `height` - Output height (can use expressions)
+- `flags` - Scaling algorithm: fast_bilinear, bilinear, bicubic, lanczos
+- `interl` - Interlacing aware scaling
+- `in_color_matrix` - Input color matrix
+- `out_color_matrix` - Output color matrix
+
+**Examples:**
+```bash
+# Scale to 1280x720
+ffmpeg -i input.mp4 -vf scale=1280:720 output.mp4
+
+# Scale to half size
+ffmpeg -i input.mp4 -vf scale=iw/2:ih/2 output.mp4
+
+# Scale maintaining aspect ratio
+ffmpeg -i input.mp4 -vf scale=1280:-1 output.mp4
+
+# High quality scaling with lanczos
+ffmpeg -i input.mp4 -vf scale=1920:1080:flags=lanczos output.mp4
+```
+
+### scale_cuda / scale_vulkan / scale_opencl
+
+Hardware-accelerated scaling.
+
+**Examples:**
+```bash
+ffmpeg -hwaccel cuda -i input.mp4 -vf scale_cuda=1280:720 output.mp4
+```
+
+## Cropping and Padding
+
+### crop
+
+Crop the input video.
+
+**Parameters:**
+- `w`, `out_w` - Width of output (default: iw)
+- `h`, `out_h` - Height of output (default: ih)
+- `x` - Horizontal position of top-left corner
+- `y` - Vertical position of top-left corner
+- `keep_aspect` - Keep aspect ratio
+- `exact` - Exact cropping for subsampled formats
+
+**Examples:**
+```bash
+# Crop to 640x480 from center
+ffmpeg -i input.mp4 -vf crop=640:480 output.mp4
+
+# Crop 100 pixels from each side
+ffmpeg -i input.mp4 -vf crop=in_w-200:in_h-200:100:100 output.mp4
+
+# Auto-detect crop area
+ffmpeg -i input.mp4 -vf cropdetect -f null -
+```
+
+### pad
+
+Add padding to video.
+
+**Examples:**
+```bash
+# Add black bars to make 16:9
+ffmpeg -i input.mp4 -vf pad=1920:1080:(ow-iw)/2:(oh-ih)/2 output.mp4
+```
+
+### cropdetect
+
+Auto-detect crop parameters.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf cropdetect -f null -
+```
+
+## Frame Rate and Timing
+
+### fps
+
+Force constant framerate.
+
+**Parameters:**
+- `fps` - Target frame rate
+- `round` - Rounding method: zero, inf, down, up, near
+- `start_time` - Start time offset
+
+**Examples:**
+```bash
+# Convert to 30fps
+ffmpeg -i input.mp4 -vf fps=30 output.mp4
+
+# Convert to 60fps
+ffmpeg -i input.mp4 -vf fps=60 output.mp4
+```
+
+### framerate
+
+Upconvert framerate with motion interpolation.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf framerate=fps=60 output.mp4
+```
+
+### setpts
+
+Change presentation timestamp.
+
+**Examples:**
+```bash
+# Double speed
+ffmpeg -i input.mp4 -vf setpts=0.5*PTS output.mp4
+
+# Half speed
+ffmpeg -i input.mp4 -vf setpts=2*PTS output.mp4
+```
+
+## Deinterlacing
+
+### yadif
+
+Yet Another Deinterlacing Filter.
+
+**Examples:**
+```bash
+ffmpeg -i interlaced.mp4 -vf yadif output.mp4
+```
+
+### bwdif
+
+Bob Weaver Deinterlacing Filter.
+
+**Examples:**
+```bash
+ffmpeg -i interlaced.mp4 -vf bwdif output.mp4
+```
+
+### w3fdif
+
+Weston 3-field deinterlacing filter.
+
+**Examples:**
+```bash
+ffmpeg -i interlaced.mp4 -vf w3fdif output.mp4
+```
+
+### bwdif_cuda / bwdif_vulkan
+
+Hardware-accelerated deinterlacing.
+
+**Examples:**
+```bash
+ffmpeg -hwaccel cuda -i input.mp4 -vf bwdif_cuda output.mp4
+```
+
+## Color Correction
+
+### colorbalance
+
+Adjust color balance.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colorbalance=rs=0.2:gs=-0.1:bs=0 output.mp4
+```
+
+### colorchannelmixer
+
+Adjust color channels.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colorchannelmixer=rr=1:gg=1:bb=1 output.mp4
+```
+
+### colorcontrast
+
+Adjust color contrast.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colorcontrast output.mp4
+```
+
+### colorcorrect
+
+Adjust color correction.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colorcorrect output.mp4
+```
+
+### colorize
+
+Colorize video.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colorize=hue=120:saturation=0.5:lightness=0 output.mp4
+```
+
+### colorkey / colorkey_opencl
+
+Chroma key (green screen) removal.
+
+**Examples:**
+```bash
+ffmpeg -i greenscreen.mp4 -vf colorkey=0x00FF00:0.3:0.2 output.mp4
+```
+
+### colorlevels
+
+Adjust color levels.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colorlevels=rimin=0.1:gimin=0.1:bimin=0.1 output.mp4
+```
+
+### colorspace / colorspace_cuda
+
+Convert between color spaces.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colorspace=bt709:bt2020 output.mp4
+```
+
+### colortemperature
+
+Adjust color temperature.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf colortemperature=temperature=6500 output.mp4
+```
+
+### curves
+
+Adjust color curves.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf curves=vintage output.mp4
+```
+
+### eq
+
+Adjust brightness, contrast, saturation.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf eq=brightness=0.1:contrast=1.5:saturation=1.2 output.mp4
+```
+
+### hue
+
+Adjust hue and saturation.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf hue=h=90:s=1.5 output.mp4
+```
+
+## Overlays and Composition
+
+### overlay
+
+Overlay a video source on top of the input.
+
+**Parameters:**
+- `x`, `y` - Position of overlay
+- `eof_action` - Action at end: repeat, endall, pass
+- `eval` - When to evaluate position: init, frame
+- `format` - Pixel format: yuv420, yuv422, yuv444, rgb, etc.
+
+**Examples:**
+```bash
+# Overlay logo in top-right corner
+ffmpeg -i video.mp4 -i logo.png -filter_complex "overlay=W-w-10:10" output.mp4
+
+# Overlay with transparency
+ffmpeg -i video.mp4 -i watermark.png -filter_complex "overlay=10:10:format=rgb" output.mp4
+
+# Moving overlay
+ffmpeg -i video.mp4 -i logo.png -filter_complex "overlay=x='t*100':y=10" output.mp4
+```
+
+### blend
+
+Blend two video streams.
+
+**Examples:**
+```bash
+ffmpeg -i video1.mp4 -i video2.mp4 -filter_complex "blend=all_mode=overlay:all_opacity=0.5" output.mp4
+```
+
+### alphamerge
+
+Merge alpha channel from another stream.
+
+**Examples:**
+```bash
+ffmpeg -i rgb.mp4 -i alpha.mp4 -filter_complex alphamerge output.mp4
+```
+
+## Text and Graphics
+
+### drawtext
+
+Draw text on video.
+
+**Examples:**
+```bash
+# Simple text overlay
+ffmpeg -i input.mp4 -vf "drawtext=text='Hello World':fontsize=24:x=10:y=10" output.mp4
+
+# Timestamp
+ffmpeg -i input.mp4 -vf "drawtext=text='%{pts\\:hms}':fontsize=24:x=10:y=10" output.mp4
+
+# Text from file
+ffmpeg -i input.mp4 -vf "drawtext=textfile=subtitle.txt:fontsize=24:x=10:y=H-th-10" output.mp4
+```
+
+### drawbox
+
+Draw colored box.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf "drawbox=x=10:y=10:w=100:h=100:color=red@0.5:t=2" output.mp4
+```
+
+### drawgrid
+
+Draw grid.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf "drawgrid=width=100:height=100:thickness=2:color=white@0.5" output.mp4
+```
+
+## Filters and Effects
+
+### blur / boxblur / avgblur
+
+Blur video.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf boxblur=2:1 output.mp4
+ffmpeg -i input.mp4 -vf avgblur=5 output.mp4
+```
+
+### unsharp
+
+Sharpen or blur video.
+
+**Examples:**
+```bash
+# Sharpen
+ffmpeg -i input.mp4 -vf unsharp=5:5:1.0:5:5:0.0 output.mp4
+```
+
+### nlmeans
+
+Non-local means denoising.
+
+**Examples:**
+```bash
+ffmpeg -i noisy.mp4 -vf nlmeans output.mp4
+```
+
+### hqdn3d
+
+High quality 3D denoiser.
+
+**Examples:**
+```bash
+ffmpeg -i noisy.mp4 -vf hqdn3d output.mp4
+```
+
+### atadenoise
+
+Adaptive temporal averaging denoiser.
+
+**Examples:**
+```bash
+ffmpeg -i noisy.mp4 -vf atadenoise output.mp4
+```
+
+### denoise_vaapi
+
+Hardware-accelerated denoising.
+
+**Examples:**
+```bash
+ffmpeg -hwaccel vaapi -i input.mp4 -vf denoise_vaapi output.mp4
+```
+
+## Rotation and Transformation
+
+### rotate
+
+Rotate the input image.
+
+**Parameters:**
+- `angle` - Rotation angle in radians
+- `out_w`, `ow` - Output width
+- `out_h`, `oh` - Output height
+- `fillcolor` - Fill color for empty areas
+
+**Examples:**
+```bash
+# Rotate 90 degrees clockwise
+ffmpeg -i input.mp4 -vf rotate=PI/2 output.mp4
+
+# Rotate 45 degrees
+ffmpeg -i input.mp4 -vf rotate=45*PI/180 output.mp4
+```
+
+### transpose
+
+Transpose video.
+
+**Examples:**
+```bash
+# Rotate 90 degrees clockwise
+ffmpeg -i input.mp4 -vf transpose=1 output.mp4
+
+# Rotate 90 degrees counter-clockwise
+ffmpeg -i input.mp4 -vf transpose=2 output.mp4
+```
+
+### hflip / vflip
+
+Flip video horizontally or vertically.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf hflip output.mp4
+ffmpeg -i input.mp4 -vf vflip output.mp4
+```
+
+### perspective
+
+Correct perspective.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf perspective=x0=0:y0=0:x1=W:y1=0:x2=0:y2=H:x3=W:y3=H output.mp4
+```
+
+## Analysis and Detection
+
+### blackdetect
+
+Detect black frames.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf blackdetect=d=0.1:pix_th=0.00 -f null -
+```
+
+### blackframe
+
+Detect frames that are mostly black.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf blackframe -f null -
+```
+
+### scenedetect / freezedetect
+
+Detect scene changes or frozen frames.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf select='gt(scene,0.4)',showinfo -f null -
+ffmpeg -i input.mp4 -vf freezedetect -f null -
+```
+
+### psnr / ssim
+
+Calculate quality metrics.
+
+**Examples:**
+```bash
+ffmpeg -i reference.mp4 -i distorted.mp4 -filter_complex psnr -f null -
+ffmpeg -i reference.mp4 -i distorted.mp4 -filter_complex ssim -f null -
+```
+
+### signalstats
+
+Analyze video signal.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf signalstats -f null -
+```
+
+### histogram
+
+Generate histogram.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf histogram output.mp4
+```
+
+### waveform / vectorscope
+
+Generate waveform or vectorscope.
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -vf waveform output.mp4
+ffmpeg -i input.mp4 -vf vectorscope output.mp4
+```
+
+## Layout and Stacking
+
+### hstack / vstack
+
+Stack videos horizontally or vertically.
+
+**Examples:**
+```bash
+# Side by side
+ffmpeg -i left.mp4 -i right.mp4 -filter_complex hstack output.mp4
+
+# Top and bottom
+ffmpeg -i top.mp4 -i bottom.mp4 -filter_complex vstack output.mp4
+```
+
+### xstack
+
+Stack videos in custom grid.
+
+**Examples:**
+```bash
+ffmpeg -i 1.mp4 -i 2.mp4 -i 3.mp4 -i 4.mp4 -filter_complex "xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0" output.mp4
+```
+
+## Fade Effects
+
+### fade
+
+Fade in/out video.
+
+**Examples:**
+```bash
+# Fade in first 2 seconds
+ffmpeg -i input.mp4 -vf fade=in:0:60 output.mp4
+
+# Fade out last 2 seconds
+ffmpeg -i input.mp4 -vf fade=out:900:60 output.mp4
+
+# Both
+ffmpeg -i input.mp4 -vf "fade=in:0:60,fade=out:900:60" output.mp4
+```
+
+## Complete Video Filter List
+
+FFmpeg includes over 300 video filters. Key filters from `libavfilter/vf_*.c`:
+
+| Filter | Description |
+|--------|-------------|
+| **addroi** | Add region of interest |
+| **alphamerge** | Merge alpha channel |
+| **amplify** | Amplify differences |
+| **aspect** | Set aspect ratio |
+| **atadenoise** | Temporal denoiser |
+| **avgblur** | Average blur |
+| **backgroundkey** | Background key removal |
+| **bbox** | Detect bounding box |
+| **bilateral** | Bilateral filter |
+| **bitplanenoise** | Measure bit plane noise |
+| **blackdetect** | Detect black frames |
+| **blackframe** | Detect black frames |
+| **blend** | Blend two videos |
+| **bm3d** | Block-matching 3D denoiser |
+| **boxblur** | Box blur |
+| **bwdif** | Deinterlacer |
+| **cas** | Contrast adaptive sharpening |
+| **chromakey** | Chroma key |
+| **ciescope** | CIE color diagram |
+| **codecview** | Visualize codec info |
+| **colorbalance** | Adjust colors |
+| **colorkey** | Chroma key |
+| **colorlevels** | Adjust color levels |
+| **colorspace** | Color space conversion |
+| **convolution** | Apply convolution |
+| **crop** | Crop video |
+| **curves** | Adjust color curves |
+| **datascope** | Video data analyzer |
+| **dblur** | Directional blur |
+| **deband** | Remove banding |
+| **deflate / inflate** | Deflate/inflate |
+| **dejudder** | Remove judder |
+| **delogo** | Remove logo |
+| **denoise** | Denoise video |
+| **deshake** | Stabilize video |
+| **despill** | Remove spill |
+| **detelecine** | Inverse telecine |
+| **dilation / erosion** | Morphological ops |
+| **displace** | Displace pixels |
+| **drawbox** | Draw box |
+| **drawgrid** | Draw grid |
+| **drawtext** | Draw text |
+| **edgedetect** | Detect edges |
+| **eq** | Adjust brightness/contrast |
+| **extractplanes** | Extract color planes |
+| **fade** | Fade in/out |
+| **fftfilt** | FFT filter |
+| **field** | Extract fields |
+| **fieldorder** | Set field order |
+| **fillborders** | Fill borders |
+| **find_rect** | Find rectangle |
+| **floodfill** | Flood fill |
+| **format** | Convert pixel format |
+| **fps** | Change framerate |
+| **framepack** | Pack stereoscopic |
+| **framerate** | Interpolate framerate |
+| **freezedetect** | Detect frozen frames |
+| **gblur** | Gaussian blur |
+| **gradfun** | Gradient deband |
+| **hflip** | Flip horizontally |
+| **histogram** | Generate histogram |
+| **hqdn3d** | 3D denoiser |
+| **hqx** | Scale by 2, 3, or 4 |
+| **hstack** | Stack horizontally |
+| **hue** | Adjust hue/saturation |
+| **hwupload / hwdownload** | Hardware transfer |
+| **identity** | Calculate identity |
+| **idet** | Detect interlacing |
+| **il** | Deinterleave/interleave |
+| **inflate** | Inflate filter |
+| **interlace** | Create interlaced |
+| **kerndeint** | Kernel deinterlacer |
+| **lagfun** | Lag effect |
+| **lenscorrection** | Lens correction |
+| **libvmaf** | VMAF quality metric |
+| **limiter** | Limit pixels |
+| **loop** | Loop video |
+| **lut / lut3d** | Lookup table |
+| **maskedclamp** | Clamp with mask |
+| **median** | Median filter |
+| **mestimate** | Motion estimation |
+| **minterpolate** | Motion interpolation |
+| **mix** | Mix frames |
+| **monochrome** | Convert to monochrome |
+| **morpho** | Morphological filter |
+| **mpdecimate** | Drop duplicate frames |
+| **negate** | Negate colors |
+| **nlmeans** | Non-local means |
+| **nnedi** | Neural network deinterlacer |
+| **noise** | Add noise |
+| **normalize** | Normalize colors |
+| **null** | Pass through |
+| **oscilloscope** | 2D oscilloscope |
+| **overlay** | Overlay video |
+| **pad** | Add padding |
+| **palette** | Generate palette |
+| **perspective** | Correct perspective |
+| **pixelize** | Pixelize video |
+| **pp** | Postprocessing |
+| **premultiply** | Premultiply alpha |
+| **prewitt** | Prewitt edge detection |
+| **pseudocolor** | Pseudo color |
+| **psnr** | Calculate PSNR |
+| **pullup** | Inverse telecine |
+| **qp** | Change QP |
+| **random** | Random filter |
+| **readeia608** | Read EIA-608 captions |
+| **remap** | Remap pixels |
+| **removegrain** | Remove grain |
+| **removelogo** | Remove logo |
+| **rotate** | Rotate video |
+| **scale** | Scale video |
+| **scale2ref** | Scale to reference |
+| **scroll** | Scroll video |
+| **select** | Select frames |
+| **separatefields** | Separate fields |
+| **setdar / setsar** | Set aspect ratio |
+| **setfield** | Set field type |
+| **setparams** | Set parameters |
+| **shear** | Shear video |
+| **showinfo** | Show frame info |
+| **showpalette** | Show palette |
+| **shuffleframes** | Shuffle frames |
+| **shuffleplanes** | Shuffle planes |
+| **signalstats** | Signal statistics |
+| **smartblur** | Smart blur |
+| **sobel** | Sobel edge detection |
+| **split** | Split stream |
+| **spp** | Simple postprocessing |
+| **sr** | Super resolution |
+| **ssim** | Calculate SSIM |
+| **stereo3d** | Stereoscopic conversion |
+| **streamselect** | Select streams |
+| **super2xsai** | Scale by 2x |
+| **swaprect** | Swap rectangles |
+| **swapuv** | Swap U and V |
+| **tblend** | Temporal blend |
+| **telecine** | Apply telecine |
+| **threshold** | Threshold |
+| **thumbnail** | Select thumbnail |
+| **tile** | Tile video |
+| **tinterlace** | Temporal interlace |
+| **tlut2** | 2-pass LUT |
+| **tmedian** | Temporal median |
+| **tmix** | Mix frames |
+| **tonemap** | HDR to SDR |
+| **transpose** | Transpose |
+| **trim** | Trim video |
+| **unsharp** | Sharpen/blur |
+| **untile** | Untile |
+| **v360** | 360 video conversion |
+| **vaguedenoiser** | Wavelet denoiser |
+| **vectorscope** | Vectorscope |
+| **vflip** | Flip vertically |
+| **vibrance** | Boost saturation |
+| **vignette** | Apply vignette |
+| **vmafmotion** | VMAF motion |
+| **vstack** | Stack vertically |
+| **w3fdif** | Weston deinterlacer |
+| **waveform** | Waveform monitor |
+| **weave** | Weave fields |
+| **xbr** | xBR scaler |
+| **xfade** | Cross fade |
+| **xmedian** | Cross median |
+| **xstack** | Stack in grid |
+| **yadif** | Deinterlacer |
+| **yaepblur** | Yet another edge preserving blur |
+| **zoompan** | Zoom and pan |
+| **zscale** | Scale with zimg |
+
+## See Also
+
+- [Filter System Overview](/reference/filters) - General filter concepts
+- [Audio Filters](/reference/audio-filters) - Audio filter reference
+- [Input Devices](/reference/input-devices) - Video input devices
+- [Output Devices](/reference/output-devices) - Video output devices

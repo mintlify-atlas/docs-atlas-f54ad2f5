@@ -1,0 +1,673 @@
+---
+title: libavdevice
+description: Special devices muxing/demuxing library for accessing capture and playback devices
+---
+
+libavdevice is a complementary library to libavformat that provides "special" platform-specific muxers and demuxers for accessing hardware devices like cameras, screen capture, audio input/output, and other system devices.
+
+## Purpose and Capabilities
+
+libavdevice enables:
+
+- **Video Capture**: Webcams, capture cards, screen recording
+- **Audio Capture**: Microphones, line-in, system audio
+- **Video Playback**: Direct video output to displays
+- **Audio Playback**: Direct audio output to sound cards
+- **Platform-Specific Devices**: OS-specific device access
+- **Device Discovery**: List available capture/playback devices
+
+## Key Concepts
+
+### Device Types
+
+libavdevice provides both input and output devices:
+
+- **Input Devices**: Capture devices (cameras, microphones, screen)
+- **Output Devices**: Playback devices (displays, speakers)
+
+### Integration with libavformat
+
+libavdevice uses standard libavformat API:
+
+- Devices are opened with `avformat_open_input()` or `avformat_alloc_output_context2()`
+- Device names often have special meanings (not actual files)
+- Uses AVFMT_NOFILE flag (devices handle their own I/O)
+
+<Note>
+The filename passed to `avformat_open_input()` for devices often doesn't refer to an actual file but has device-specific meaning (e.g., display name for screen capture).
+</Note>
+
+## Initialization
+
+### avdevice_register_all()
+
+Registers all compiled input and output devices.
+
+```c
+void avdevice_register_all(void);
+```
+
+**Example:**
+```c
+#include <libavdevice/avdevice.h>
+
+int main() {
+    // Register all devices
+    avdevice_register_all();
+    
+    // Now devices can be used with avformat functions
+    return 0;
+}
+```
+
+<Warning>
+Call `avdevice_register_all()` before using any device functionality. This must be called once at program startup.
+</Warning>
+
+## Key Functions
+
+### Version Information
+
+#### avdevice_version()
+
+Returns the library version.
+
+```c
+unsigned avdevice_version(void);
+```
+
+#### avdevice_configuration()
+
+Returns the build-time configuration.
+
+```c
+const char *avdevice_configuration(void);
+```
+
+#### avdevice_license()
+
+Returns the license.
+
+```c
+const char *avdevice_license(void);
+```
+
+### Device Iteration
+
+#### av_input_video_device_next()
+
+Iterates over input video devices.
+
+```c
+const AVInputFormat *av_input_video_device_next(const AVInputFormat *d);
+```
+
+**Example:**
+```c
+const AVInputFormat *fmt = NULL;
+printf("Available input video devices:\n");
+while ((fmt = av_input_video_device_next(fmt))) {
+    printf("  %s - %s\n", fmt->name, fmt->long_name);
+}
+```
+
+#### av_input_audio_device_next()
+
+Iterates over input audio devices.
+
+```c
+const AVInputFormat *av_input_audio_device_next(const AVInputFormat *d);
+```
+
+#### av_output_video_device_next()
+
+Iterates over output video devices.
+
+```c
+const AVOutputFormat *av_output_video_device_next(const AVOutputFormat *d);
+```
+
+#### av_output_audio_device_next()
+
+Iterates over output audio devices.
+
+```c
+const AVOutputFormat *av_output_audio_device_next(const AVOutputFormat *d);
+```
+
+### Device Listing
+
+#### avdevice_list_devices()
+
+Lists available devices for a given format.
+
+```c
+int avdevice_list_devices(AVFormatContext *s, AVDeviceInfoList **device_list);
+```
+
+**Parameters:**
+- `s`: Device context (allocated with format's iformat/oformat)
+- `device_list`: Output list of detected devices
+
+**Returns:** Count of devices or negative error code
+
+**Example:**
+```c
+AVFormatContext *ctx = avformat_alloc_context();
+const AVInputFormat *fmt = av_find_input_format("v4l2");
+ctx->iformat = fmt;
+
+AVDeviceInfoList *device_list = NULL;
+int count = avdevice_list_devices(ctx, &device_list);
+
+if (count >= 0) {
+    printf("Found %d devices:\n", device_list->nb_devices);
+    for (int i = 0; i < device_list->nb_devices; i++) {
+        AVDeviceInfo *device = device_list->devices[i];
+        printf("  Device %d: %s - %s\n", 
+               i, device->device_name, device->device_description);
+    }
+    avdevice_free_list_devices(&device_list);
+}
+
+avformat_free_context(ctx);
+```
+
+#### avdevice_list_input_sources()
+
+Convenient wrapper to list input devices.
+
+```c
+int avdevice_list_input_sources(const AVInputFormat *device, 
+                               const char *device_name,
+                               AVDictionary *device_options, 
+                               AVDeviceInfoList **device_list);
+```
+
+**Example:**
+```c
+const AVInputFormat *fmt = av_find_input_format("avfoundation");
+AVDeviceInfoList *device_list = NULL;
+
+int ret = avdevice_list_input_sources(fmt, NULL, NULL, &device_list);
+if (ret >= 0) {
+    for (int i = 0; i < device_list->nb_devices; i++) {
+        printf("Device: %s\n", device_list->devices[i]->device_name);
+    }
+    avdevice_free_list_devices(&device_list);
+}
+```
+
+#### avdevice_free_list_devices()
+
+Frees device list.
+
+```c
+void avdevice_free_list_devices(AVDeviceInfoList **device_list);
+```
+
+### Control Messages
+
+#### avdevice_app_to_dev_control_message()
+
+Sends control message from application to device.
+
+```c
+int avdevice_app_to_dev_control_message(AVFormatContext *s,
+                                       enum AVAppToDevMessageType type,
+                                       void *data, 
+                                       size_t data_size);
+```
+
+**Message Types:**
+- `AV_APP_TO_DEV_WINDOW_SIZE`: Window size change
+- `AV_APP_TO_DEV_PAUSE`: Pause playback
+- `AV_APP_TO_DEV_PLAY`: Resume playback
+- `AV_APP_TO_DEV_TOGGLE_PAUSE`: Toggle pause state
+- `AV_APP_TO_DEV_SET_VOLUME`: Set volume
+- `AV_APP_TO_DEV_MUTE`: Mute audio
+- `AV_APP_TO_DEV_UNMUTE`: Unmute audio
+
+**Example:**
+```c
+// Pause playback
+avdevice_app_to_dev_control_message(fmt_ctx, AV_APP_TO_DEV_PAUSE, 
+                                    NULL, 0);
+
+// Set volume to 50%
+double volume = 0.5;
+avdevice_app_to_dev_control_message(fmt_ctx, AV_APP_TO_DEV_SET_VOLUME,
+                                    &volume, sizeof(volume));
+```
+
+## Platform-Specific Devices
+
+### Linux Devices
+
+#### Video4Linux2 (v4l2)
+
+Access webcams and capture cards on Linux.
+
+```c
+avdevice_register_all();
+
+AVFormatContext *fmt_ctx = NULL;
+AVDictionary *options = NULL;
+
+// Set video size and frame rate
+av_dict_set(&options, "video_size", "1280x720", 0);
+av_dict_set(&options, "framerate", "30", 0);
+
+const AVInputFormat *fmt = av_find_input_format("v4l2");
+if (avformat_open_input(&fmt_ctx, "/dev/video0", fmt, &options) < 0) {
+    fprintf(stderr, "Cannot open camera\n");
+    return -1;
+}
+
+av_dict_free(&options);
+```
+
+#### ALSA
+
+Audio capture on Linux.
+
+```c
+AVFormatContext *fmt_ctx = NULL;
+AVDictionary *options = NULL;
+
+av_dict_set(&options, "sample_rate", "44100", 0);
+av_dict_set(&options, "channels", "2", 0);
+
+const AVInputFormat *fmt = av_find_input_format("alsa");
+if (avformat_open_input(&fmt_ctx, "default", fmt, &options) < 0) {
+    fprintf(stderr, "Cannot open audio device\n");
+    return -1;
+}
+
+av_dict_free(&options);
+```
+
+#### X11 Screen Capture (x11grab)
+
+Capture X11 display.
+
+```c
+AVFormatContext *fmt_ctx = NULL;
+AVDictionary *options = NULL;
+
+av_dict_set(&options, "video_size", "1920x1080", 0);
+av_dict_set(&options, "framerate", "30", 0);
+
+const AVInputFormat *fmt = av_find_input_format("x11grab");
+if (avformat_open_input(&fmt_ctx, ":0.0", fmt, &options) < 0) {
+    fprintf(stderr, "Cannot capture screen\n");
+    return -1;
+}
+
+av_dict_free(&options);
+```
+
+### Windows Devices
+
+#### DirectShow (dshow)
+
+Access cameras and audio devices on Windows.
+
+```c
+avdevice_register_all();
+
+// List available devices first
+const AVInputFormat *fmt = av_find_input_format("dshow");
+AVDeviceInfoList *device_list = NULL;
+avdevice_list_input_sources(fmt, NULL, NULL, &device_list);
+
+for (int i = 0; i < device_list->nb_devices; i++) {
+    printf("Device: %s\n", device_list->devices[i]->device_name);
+}
+
+// Open specific device
+AVFormatContext *fmt_ctx = NULL;
+AVDictionary *options = NULL;
+
+av_dict_set(&options, "video_size", "1280x720", 0);
+av_dict_set(&options, "framerate", "30", 0);
+
+char device_name[256];
+snprintf(device_name, sizeof(device_name), 
+         "video=%s", device_list->devices[0]->device_name);
+
+if (avformat_open_input(&fmt_ctx, device_name, fmt, &options) < 0) {
+    fprintf(stderr, "Cannot open device\n");
+}
+
+avdevice_free_list_devices(&device_list);
+av_dict_free(&options);
+```
+
+#### GDI Screen Capture (gdigrab)
+
+Capture Windows screen.
+
+```c
+AVFormatContext *fmt_ctx = NULL;
+AVDictionary *options = NULL;
+
+av_dict_set(&options, "framerate", "30", 0);
+
+const AVInputFormat *fmt = av_find_input_format("gdigrab");
+if (avformat_open_input(&fmt_ctx, "desktop", fmt, &options) < 0) {
+    fprintf(stderr, "Cannot capture screen\n");
+    return -1;
+}
+
+av_dict_free(&options);
+```
+
+### macOS Devices
+
+#### AVFoundation
+
+Access cameras and audio on macOS.
+
+```c
+avdevice_register_all();
+
+// List devices
+const AVInputFormat *fmt = av_find_input_format("avfoundation");
+AVDeviceInfoList *device_list = NULL;
+avdevice_list_input_sources(fmt, NULL, NULL, &device_list);
+
+printf("Available devices:\n");
+for (int i = 0; i < device_list->nb_devices; i++) {
+    printf("  [%d] %s\n", i, device_list->devices[i]->device_name);
+}
+
+// Open device by index
+AVFormatContext *fmt_ctx = NULL;
+AVDictionary *options = NULL;
+
+av_dict_set(&options, "video_size", "1280x720", 0);
+av_dict_set(&options, "framerate", "30", 0);
+
+// Format: "<video_index>:<audio_index>"
+if (avformat_open_input(&fmt_ctx, "0", fmt, &options) < 0) {
+    fprintf(stderr, "Cannot open device\n");
+}
+
+avdevice_free_list_devices(&device_list);
+av_dict_free(&options);
+```
+
+## Usage Patterns
+
+### Capturing from Webcam
+
+```c
+#include <libavdevice/avdevice.h>
+#include <libavformat/avformat.h>
+#include <libavcodec/avcodec.h>
+
+int capture_from_webcam() {
+    AVFormatContext *fmt_ctx = NULL;
+    AVCodecContext *codec_ctx = NULL;
+    const AVCodec *codec = NULL;
+    int video_stream_idx = -1;
+    int ret;
+
+    // Register devices
+    avdevice_register_all();
+
+    // Open device (platform-specific)
+#ifdef __linux__
+    const AVInputFormat *ifmt = av_find_input_format("v4l2");
+    const char *device_name = "/dev/video0";
+#elif _WIN32
+    const AVInputFormat *ifmt = av_find_input_format("dshow");
+    const char *device_name = "video=Integrated Camera";
+#elif __APPLE__
+    const AVInputFormat *ifmt = av_find_input_format("avfoundation");
+    const char *device_name = "0";
+#endif
+
+    AVDictionary *options = NULL;
+    av_dict_set(&options, "video_size", "1280x720", 0);
+    av_dict_set(&options, "framerate", "30", 0);
+
+    ret = avformat_open_input(&fmt_ctx, device_name, ifmt, &options);
+    av_dict_free(&options);
+    
+    if (ret < 0) {
+        fprintf(stderr, "Cannot open video device\n");
+        return ret;
+    }
+
+    // Find stream info
+    if (avformat_find_stream_info(fmt_ctx, NULL) < 0) {
+        fprintf(stderr, "Cannot find stream info\n");
+        goto cleanup;
+    }
+
+    // Find video stream
+    for (unsigned i = 0; i < fmt_ctx->nb_streams; i++) {
+        if (fmt_ctx->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+            video_stream_idx = i;
+            break;
+        }
+    }
+
+    if (video_stream_idx == -1) {
+        fprintf(stderr, "No video stream found\n");
+        goto cleanup;
+    }
+
+    // Setup decoder
+    AVCodecParameters *codecpar = fmt_ctx->streams[video_stream_idx]->codecpar;
+    codec = avcodec_find_decoder(codecpar->codec_id);
+    if (!codec) {
+        fprintf(stderr, "Codec not found\n");
+        goto cleanup;
+    }
+
+    codec_ctx = avcodec_alloc_context3(codec);
+    if (avcodec_parameters_to_context(codec_ctx, codecpar) < 0) {
+        fprintf(stderr, "Cannot copy codec parameters\n");
+        goto cleanup;
+    }
+
+    if (avcodec_open2(codec_ctx, codec, NULL) < 0) {
+        fprintf(stderr, "Cannot open codec\n");
+        goto cleanup;
+    }
+
+    // Capture loop
+    AVPacket *pkt = av_packet_alloc();
+    AVFrame *frame = av_frame_alloc();
+    int frame_count = 0;
+
+    while (av_read_frame(fmt_ctx, pkt) >= 0) {
+        if (pkt->stream_index == video_stream_idx) {
+            ret = avcodec_send_packet(codec_ctx, pkt);
+            if (ret < 0) break;
+
+            while (ret >= 0) {
+                ret = avcodec_receive_frame(codec_ctx, frame);
+                if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
+                    break;
+                else if (ret < 0)
+                    goto cleanup_capture;
+
+                printf("Captured frame %d: %dx%d\n", 
+                       frame_count++, frame->width, frame->height);
+
+                // Process frame here
+
+                av_frame_unref(frame);
+            }
+        }
+        av_packet_unref(pkt);
+
+        // Capture 100 frames then stop
+        if (frame_count >= 100)
+            break;
+    }
+
+cleanup_capture:
+    av_frame_free(&frame);
+    av_packet_free(&pkt);
+
+cleanup:
+    avcodec_free_context(&codec_ctx);
+    avformat_close_input(&fmt_ctx);
+    return 0;
+}
+```
+
+### Screen Recording
+
+```c
+int record_screen(const char *output_file) {
+    AVFormatContext *in_ctx = NULL;
+    AVFormatContext *out_ctx = NULL;
+    int ret;
+
+    avdevice_register_all();
+
+    // Open screen capture device
+#ifdef __linux__
+    const AVInputFormat *ifmt = av_find_input_format("x11grab");
+    const char *device_name = ":0.0";
+#elif _WIN32
+    const AVInputFormat *ifmt = av_find_input_format("gdigrab");
+    const char *device_name = "desktop";
+#elif __APPLE__
+    const AVInputFormat *ifmt = av_find_input_format("avfoundation");
+    const char *device_name = "1"; // Screen capture index
+#endif
+
+    AVDictionary *options = NULL;
+    av_dict_set(&options, "framerate", "30", 0);
+#ifdef __linux__
+    av_dict_set(&options, "video_size", "1920x1080", 0);
+#endif
+
+    ret = avformat_open_input(&in_ctx, device_name, ifmt, &options);
+    av_dict_free(&options);
+    
+    if (ret < 0) {
+        fprintf(stderr, "Cannot open screen capture\n");
+        return ret;
+    }
+
+    if (avformat_find_stream_info(in_ctx, NULL) < 0) {
+        fprintf(stderr, "Cannot find stream info\n");
+        goto cleanup;
+    }
+
+    // Create output context
+    avformat_alloc_output_context2(&out_ctx, NULL, NULL, output_file);
+    if (!out_ctx) {
+        fprintf(stderr, "Cannot create output context\n");
+        goto cleanup;
+    }
+
+    // Copy stream information
+    for (unsigned i = 0; i < in_ctx->nb_streams; i++) {
+        AVStream *in_stream = in_ctx->streams[i];
+        AVStream *out_stream = avformat_new_stream(out_ctx, NULL);
+        
+        if (avcodec_parameters_copy(out_stream->codecpar, 
+                                   in_stream->codecpar) < 0) {
+            fprintf(stderr, "Failed to copy codec parameters\n");
+            goto cleanup;
+        }
+    }
+
+    // Open output file
+    if (!(out_ctx->oformat->flags & AVFMT_NOFILE)) {
+        if (avio_open(&out_ctx->pb, output_file, AVIO_FLAG_WRITE) < 0) {
+            fprintf(stderr, "Cannot open output file\n");
+            goto cleanup;
+        }
+    }
+
+    if (avformat_write_header(out_ctx, NULL) < 0) {
+        fprintf(stderr, "Cannot write header\n");
+        goto cleanup;
+    }
+
+    // Recording loop
+    AVPacket *pkt = av_packet_alloc();
+    int64_t start_time = av_gettime();
+    int64_t record_duration = 10 * 1000000; // 10 seconds
+
+    while (av_read_frame(in_ctx, pkt) >= 0) {
+        AVStream *in_stream = in_ctx->streams[pkt->stream_index];
+        AVStream *out_stream = out_ctx->streams[pkt->stream_index];
+
+        // Rescale timestamps
+        av_packet_rescale_ts(pkt, in_stream->time_base, 
+                           out_stream->time_base);
+
+        if (av_interleaved_write_frame(out_ctx, pkt) < 0) {
+            fprintf(stderr, "Error writing frame\n");
+            break;
+        }
+
+        av_packet_unref(pkt);
+
+        // Stop after duration
+        if (av_gettime() - start_time > record_duration)
+            break;
+    }
+
+    av_write_trailer(out_ctx);
+    av_packet_free(&pkt);
+
+cleanup:
+    if (out_ctx && !(out_ctx->oformat->flags & AVFMT_NOFILE))
+        avio_close(out_ctx->pb);
+    avformat_free_context(out_ctx);
+    avformat_close_input(&in_ctx);
+    return 0;
+}
+```
+
+## Common Device Names
+
+### Linux
+- **v4l2**: `/dev/video0`, `/dev/video1`, etc.
+- **ALSA**: `default`, `hw:0`, `hw:1`, etc.
+- **x11grab**: `:0.0`, `:0.0+100,200` (with offset)
+
+### Windows
+- **dshow**: `video=<name>`, `audio=<name>`
+- **gdigrab**: `desktop`, `title=<window title>`
+
+### macOS
+- **avfoundation**: `<video_index>`, `<video_index>:<audio_index>`
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Always Register Devices">
+    Call `avdevice_register_all()` at startup before using any device functionality.
+  </Accordion>
+  
+  <Accordion title="List Available Devices">
+    Use `avdevice_list_devices()` to discover available devices rather than hardcoding device names.
+  </Accordion>
+  
+  <Accordion title="Set Device Options">
+    Configure video size, frame rate, and other options via AVDictionary before opening the device.
+  </Accordion>
+  
+  <Accordion title="Handle Platform Differences">
+    Use conditional compilation or runtime detection to handle different device APIs across platforms.
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [libavformat](/libraries/libavformat) - Base format handling
+- [libavcodec](/libraries/libavcodec) - Encoding/decoding captured data
+- [libavfilter](/libraries/libavfilter) - Processing captured frames

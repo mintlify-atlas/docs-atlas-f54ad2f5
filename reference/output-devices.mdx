@@ -1,0 +1,528 @@
+---
+title: Output Devices Reference
+description: Complete reference for FFmpeg output devices for real-time playback and streaming
+---
+
+## Introduction
+
+FFmpeg supports various output devices for real-time playback and rendering to hardware displays and audio systems. Output devices are implemented in the `libavdevice` library.
+
+## Usage
+
+Specify output devices as the output format:
+
+```bash
+ffmpeg -i input.mp4 -f [device] [device_name]
+```
+
+## Video Output Devices
+
+### sdl / sdl2
+
+Display video using SDL (Simple DirectMedia Layer).
+
+**Platform:** Cross-platform
+
+**Examples:**
+```bash
+# Play video in SDL window
+ffmpeg -i input.mp4 -f sdl2 "FFmpeg Output"
+
+# Full screen playback
+ffmpeg -i input.mp4 -f sdl2 -window_fullscreen 1 "FFmpeg"
+```
+
+**Common Options:**
+- `window_title` - Set window title
+- `window_size` - Set window size
+- `window_fullscreen` - Enable fullscreen (0 or 1)
+
+### xv (X Video Extension)
+
+Display video using X11 XVideo extension.
+
+**Platform:** Linux (X11)
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -f xv 0.0
+```
+
+**Common Options:**
+- `display_name` - X11 display name
+- `window_id` - Embed in existing window
+- `window_size` - Window size
+- `window_x`, `window_y` - Window position
+
+### fbdev (Linux Framebuffer)
+
+Output to Linux framebuffer device.
+
+**Platform:** Linux
+
+**Examples:**
+```bash
+ffmpeg -i input.mp4 -f fbdev /dev/fb0
+```
+
+**Use Cases:**
+- Embedded systems without X11
+- Console video playback
+- Raspberry Pi direct rendering
+
+### caca (Colored ASCII Art)
+
+Render video as ASCII art in terminal.
+
+**Platform:** Cross-platform
+
+**Examples:**
+```bash
+# Play video as ASCII in terminal
+ffmpeg -i input.mp4 -f caca -
+
+# With custom options
+ffmpeg -i input.mp4 -f caca -window_size 160x50 -
+```
+
+**Common Options:**
+- `window_size` - Terminal size
+- `driver` - Output driver (ncurses, slang, x11)
+- `list_drivers` - List available drivers
+- `list_dithering` - List dithering algorithms
+- `algorithm` - Set dithering algorithm
+- `antialias` - Enable anti-aliasing
+- `charset` - Character set (ascii, shades, blocks)
+- `color` - Color mode (mono, gray, 8, 16, 256)
+
+**Examples:**
+```bash
+# High quality ASCII art
+ffmpeg -i input.mp4 -f caca -algorithm fstein -charset blocks -color 256 -
+
+# Monochrome ASCII
+ffmpeg -i input.mp4 -f caca -charset ascii -color mono -
+```
+
+### decklink
+
+Output to Blackmagic DeckLink cards.
+
+**Platform:** Cross-platform
+
+**Examples:**
+```bash
+# List devices
+ffmpeg -sinks decklink
+
+# Output to DeckLink
+ffmpeg -i input.mp4 -f decklink -pix_fmt uyvy422 'DeckLink Studio'
+```
+
+**Common Options:**
+- `list_devices` - List available devices
+- `list_formats` - List supported formats
+- `preroll` - Preroll in seconds
+- `duplex_mode` - Duplex mode
+
+### v4l2 (Video4Linux2)
+
+Output to V4L2 loopback devices.
+
+**Platform:** Linux
+
+**Examples:**
+```bash
+# Output to virtual webcam
+ffmpeg -i input.mp4 -f v4l2 /dev/video2
+```
+
+**Prerequisites:**
+```bash
+# Install v4l2loopback
+sudo modprobe v4l2loopback devices=1 video_nr=2 card_label="Virtual Cam"
+```
+
+**Use Cases:**
+- Virtual webcam for video conferencing
+- Streaming pre-recorded video as live camera
+- Testing video applications
+
+## Audio Output Devices
+
+### alsa (Advanced Linux Sound Architecture)
+
+Play audio on Linux via ALSA.
+
+**Platform:** Linux
+
+**Examples:**
+```bash
+# Play to default device
+ffmpeg -i input.mp3 -f alsa default
+
+# Play to specific device
+ffmpeg -i input.mp3 -f alsa hw:0,0
+
+# List playback devices
+aplay -L
+```
+
+**Common Options:**
+- `sample_rate` - Output sample rate
+- `channels` - Number of channels
+
+### pulse (PulseAudio)
+
+Play audio via PulseAudio.
+
+**Platform:** Linux
+
+**Examples:**
+```bash
+# Play to default sink
+ffmpeg -i input.mp3 -f pulse "FFmpeg Output"
+
+# Play to specific sink
+ffmpeg -i input.mp3 -f pulse alsa_output.pci-0000_00_1f.3.analog-stereo
+
+# List sinks
+pactl list sinks short
+```
+
+**Common Options:**
+- `server` - PulseAudio server address
+- `name` - Application name
+- `stream_name` - Stream name
+- `device` - Output device
+- `buffer_size` - Buffer size
+- `buffer_duration` - Buffer duration
+
+### oss (Open Sound System)
+
+Play audio via OSS.
+
+**Platform:** Linux, BSD
+
+**Examples:**
+```bash
+ffmpeg -i input.mp3 -f oss /dev/dsp
+```
+
+### sndio
+
+Play audio via sndio.
+
+**Platform:** OpenBSD
+
+**Examples:**
+```bash
+ffmpeg -i input.mp3 -f sndio default
+```
+
+### jack (JACK Audio Connection Kit)
+
+Output to JACK audio server.
+
+**Platform:** Linux, macOS
+
+**Examples:**
+```bash
+ffmpeg -i input.mp3 -f jack ffmpeg
+```
+
+**Common Options:**
+- `channels` - Number of channels
+
+### openal
+
+Play audio using OpenAL.
+
+**Platform:** Cross-platform
+
+**Examples:**
+```bash
+ffmpeg -i input.mp3 -f openal "FFmpeg"
+```
+
+### audiotoolbox
+
+Play audio on macOS using AudioToolbox.
+
+**Platform:** macOS
+
+**Examples:**
+```bash
+ffmpeg -i input.mp3 -f audiotoolbox -
+```
+
+## Special Purpose Output Devices
+
+### null
+
+Discard output (useful for testing).
+
+**Platform:** Cross-platform
+
+**Examples:**
+```bash
+# Test encoding speed without writing
+ffmpeg -i input.mp4 -c:v libx264 -preset ultrafast -f null -
+
+# Test filter performance
+ffmpeg -i input.mp4 -vf scale=1280:720 -f null -
+
+# Analyze without output
+ffmpeg -i input.mp4 -vf blackdetect -f null -
+```
+
+### pipe
+
+Output to stdout or named pipe.
+
+**Platform:** Cross-platform
+
+**Examples:**
+```bash
+# Pipe to another application
+ffmpeg -i input.mp4 -f mpegts - | vlc -
+
+# Pipe to file
+ffmpeg -i input.mp4 -f matroska - > output.mkv
+
+# Pipe to network stream
+ffmpeg -i input.mp4 -f mpegts - | nc example.com 1234
+```
+
+## Real-time Playback Examples
+
+### Play Video with Audio (Linux)
+
+```bash
+# Using SDL for video and PulseAudio for audio
+ffplay -i input.mp4
+
+# Or using FFmpeg directly
+ffmpeg -re -i input.mp4 -f sdl2 - -f pulse default
+```
+
+### Play Video with Audio (macOS)
+
+```bash
+ffplay -i input.mp4
+```
+
+### Play Video with Audio (Windows)
+
+```bash
+ffplay -i input.mp4
+```
+
+### Monitor Live Encoding
+
+```bash
+# Show output while encoding
+ffmpeg -i input.mp4 -c:v libx264 output.mp4 -f sdl2 "Preview"
+```
+
+### Preview Filter Effects
+
+```bash
+# Preview filter in real-time
+ffplay -i input.mp4 -vf "scale=640:480,eq=brightness=0.1"
+```
+
+## Advanced Output Scenarios
+
+### Multi-Output (Tee)
+
+Output to multiple devices simultaneously:
+
+```bash
+# Output to file and display
+ffmpeg -i input.mp4 -f tee "[f=mp4]output.mp4|[f=sdl2]FFmpeg"
+
+# Output to file and virtual webcam
+ffmpeg -i input.mp4 -f tee "[f=mp4]output.mp4|[f=v4l2]/dev/video2"
+```
+
+### Network Streaming
+
+```bash
+# Stream to UDP
+ffmpeg -re -i input.mp4 -f mpegts udp://239.255.0.1:1234
+
+# Stream to RTP
+ffmpeg -re -i input.mp4 -f rtp rtp://239.255.0.1:1234
+
+# Stream to HTTP (using pipe)
+ffmpeg -re -i input.mp4 -f flv - | ffserver
+```
+
+### Virtual Webcam Setup
+
+**Linux:**
+```bash
+# Install v4l2loopback
+sudo apt install v4l2loopback-dkms
+
+# Load module
+sudo modprobe v4l2loopback video_nr=2 card_label="Virtual Webcam"
+
+# Stream to virtual webcam
+ffmpeg -re -i video.mp4 -f v4l2 -pix_fmt yuv420p /dev/video2
+
+# Or from screen capture
+ffmpeg -f x11grab -video_size 1280x720 -framerate 30 -i :0.0 \
+  -f v4l2 -pix_fmt yuv420p /dev/video2
+```
+
+**macOS (using CamTwist or similar):**
+```bash
+# Stream via Syphon or virtual audio/video drivers
+ffmpeg -re -i video.mp4 -f avfoundation output
+```
+
+### ASCII Art Streaming
+
+```bash
+# Stream movie as ASCII art over SSH
+ffmpeg -re -i movie.mp4 -f caca -algorithm fstein -charset blocks -color 256 - 
+
+# Share terminal screen with others
+ffmpeg -re -i input.mp4 -f caca - | nc -l 1234
+# Connect: nc server_ip 1234
+```
+
+## Performance Considerations
+
+### Real-time Playback
+
+Use `-re` flag for real-time reading:
+
+```bash
+ffmpeg -re -i input.mp4 -f sdl2 -
+```
+
+### Buffer Management
+
+Adjust buffer sizes for smooth playback:
+
+```bash
+# Increase buffer for network streams
+ffmpeg -i udp://239.255.0.1:1234 -buffer_size 8192000 -f sdl2 -
+
+# PulseAudio buffer
+ffmpeg -i input.mp3 -f pulse -buffer_duration 50000 default
+```
+
+### Hardware Acceleration
+
+Use hardware decoding for lower CPU usage:
+
+```bash
+# VAAPI (Linux)
+ffmpeg -hwaccel vaapi -i input.mp4 -f sdl2 -
+
+# CUDA (NVIDIA)
+ffmpeg -hwaccel cuda -i input.mp4 -f sdl2 -
+
+# VideoToolbox (macOS)
+ffmpeg -hwaccel videotoolbox -i input.mp4 -f sdl2 -
+```
+
+## Troubleshooting
+
+### List Available Output Devices
+
+```bash
+ffmpeg -sinks
+ffmpeg -sinks alsa
+ffmpeg -sinks pulse
+```
+
+### Test Output Device
+
+```bash
+# Test video output
+ffmpeg -f lavfi -i testsrc -f sdl2 -t 10 "Test"
+
+# Test audio output
+ffmpeg -f lavfi -i sine -f pulse -t 10 default
+```
+
+### Check Device Permissions
+
+```bash
+# Audio devices
+ls -l /dev/snd/*
+ls -l /dev/dsp*
+
+# Video devices
+ls -l /dev/fb*
+ls -l /dev/video*
+
+# Add user to groups if needed
+sudo usermod -a -G audio,video $USER
+```
+
+### Debug Output
+
+```bash
+# Verbose output for debugging
+ffmpeg -v debug -i input.mp4 -f sdl2 -
+
+# Report device issues
+ffmpeg -report -i input.mp4 -f pulse default
+```
+
+## Common Issues
+
+### Audio Sync Issues
+
+```bash
+# Adjust audio sync
+ffmpeg -i input.mp4 -af "adelay=500|500" -f pulse default
+
+# Use async filter
+ffmpeg -i input.mp4 -af "aresample=async=1" -f pulse default
+```
+
+### Video Tearing
+
+```bash
+# Enable vsync for SDL
+ffmpeg -i input.mp4 -f sdl2 -vsync 1 "FFmpeg"
+```
+
+### Buffer Underruns
+
+```bash
+# Increase buffer size
+ffmpeg -re -i input.mp4 -buffer_size 8192k -f pulse default
+```
+
+## Platform-Specific Recommendations
+
+### Linux
+- **Video:** `sdl2`, `xv`, or `fbdev`
+- **Audio:** `pulse` (modern), `alsa` (direct), or `jack` (pro audio)
+
+### macOS
+- **Video:** `sdl2`
+- **Audio:** `audiotoolbox`
+
+### Windows
+- **Video:** `sdl2`
+- **Audio:** Use DirectSound via SDL
+
+### Embedded Systems
+- **Video:** `fbdev` (direct framebuffer)
+- **Audio:** `alsa` (direct hardware access)
+
+## See Also
+
+- [Input Devices](/reference/input-devices) - Capture from input devices
+- [Filter System](/reference/filters) - Process streams before output
+- [Video Filters](/reference/video-filters) - Video processing
+- [Audio Filters](/reference/audio-filters) - Audio processing

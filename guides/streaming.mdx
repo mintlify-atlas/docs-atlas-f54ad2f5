@@ -1,0 +1,419 @@
+---
+title: 'Streaming Guide'
+description: 'Learn how to stream video using RTMP, HLS, DASH, and other protocols'
+---
+
+# Streaming Guide
+
+FFmpeg supports multiple streaming protocols and formats for live streaming and video-on-demand delivery.
+
+## Streaming Protocols
+
+FFmpeg supports various streaming protocols:
+
+- **RTMP** - Real-Time Messaging Protocol (live streaming)
+- **HLS** - HTTP Live Streaming (Apple, adaptive bitrate)
+- **DASH** - Dynamic Adaptive Streaming over HTTP (MPEG standard)
+- **RTSP** - Real-Time Streaming Protocol
+- **SRT** - Secure Reliable Transport
+
+<Note>
+List available protocols: `ffmpeg -protocols`
+</Note>
+
+## RTMP Streaming
+
+RTMP is widely used for live streaming to platforms like YouTube, Twitch, and Facebook.
+
+### Stream to RTMP Server
+
+<Steps>
+  <Step title="Basic RTMP stream">
+    ```bash
+    ffmpeg -re -i input.mp4 -c:v libx264 -preset veryfast -b:v 3000k \
+      -c:a aac -b:a 128k -f flv rtmp://live.example.com/app/streamkey
+    ```
+  </Step>
+
+  <Step title="Stream from webcam (Linux)">
+    ```bash
+    ffmpeg -f v4l2 -i /dev/video0 -f alsa -i hw:0 \
+      -c:v libx264 -preset veryfast -b:v 2500k -g 60 \
+      -c:a aac -b:a 128k -f flv rtmp://live.example.com/app/key
+    ```
+  </Step>
+
+  <Step title="Stream to YouTube Live">
+    ```bash
+    ffmpeg -re -i input.mp4 -c:v libx264 -preset veryfast -b:v 4500k \
+      -maxrate 4500k -bufsize 9000k -pix_fmt yuv420p -g 60 \
+      -c:a aac -b:a 128k -ar 44100 \
+      -f flv rtmp://a.rtmp.youtube.com/live2/YOUR_STREAM_KEY
+    ```
+  </Step>
+</Steps>
+
+### RTMP Streaming Options
+
+```bash Advanced RTMP configuration
+ffmpeg -re -i input.mp4 \
+  -c:v libx264 -preset veryfast -tune zerolatency \
+  -b:v 3000k -maxrate 3000k -bufsize 6000k \
+  -g 60 -keyint_min 60 -sc_threshold 0 \
+  -c:a aac -b:a 128k \
+  -f flv rtmp://live.example.com/app/key
+```
+
+**Important options:**
+- `-re` - Read input at native frame rate (required for live streaming)
+- `-g 60` - GOP size (keyframe every 60 frames)
+- `-tune zerolatency` - Optimize for low latency
+- `-bufsize` - Rate control buffer size (typically 2x bitrate)
+- `-sc_threshold 0` - Disable scene change detection
+
+<Warning>
+Always use `-re` flag when streaming from a file to simulate real-time playback.
+</Warning>
+
+## HLS (HTTP Live Streaming)
+
+HLS segments video into small chunks for adaptive bitrate streaming.
+
+### Basic HLS Setup
+
+<Steps>
+  <Step title="Generate HLS playlist and segments">
+    ```bash
+    ffmpeg -i input.mp4 -c:v libx264 -c:a aac \
+      -f hls -hls_time 4 -hls_list_size 0 output.m3u8
+    ```
+  </Step>
+
+  <Step title="HLS with custom segment naming">
+    ```bash
+    ffmpeg -i input.mp4 -c:v h264 -flags +cgop -g 30 \
+      -hls_time 2 -hls_list_size 5 \
+      -hls_segment_filename 'segment_%03d.ts' \
+      output.m3u8
+    ```
+  </Step>
+
+  <Step title="Live HLS streaming">
+    ```bash
+    ffmpeg -re -i input.mp4 -c:v libx264 -c:a aac \
+      -f hls -hls_time 2 -hls_list_size 10 \
+      -hls_flags delete_segments output.m3u8
+    ```
+  </Step>
+</Steps>
+
+### HLS Options
+
+```bash Advanced HLS configuration
+ffmpeg -i input.mp4 \
+  -c:v libx264 -preset fast -crf 22 -g 48 -sc_threshold 0 \
+  -c:a aac -b:a 128k \
+  -f hls \
+  -hls_time 6 \
+  -hls_list_size 0 \
+  -hls_segment_type fmp4 \
+  -hls_flags independent_segments \
+  -master_pl_name master.m3u8 \
+  output.m3u8
+```
+
+**HLS Parameters:**
+- `-hls_time` - Segment duration in seconds (typically 2-10)
+- `-hls_list_size` - Number of segments in playlist (0 = all)
+- `-hls_segment_type` - Segment format (`mpegts` or `fmp4`)
+- `-hls_flags` - Additional flags (see below)
+- `-hls_segment_filename` - Segment naming pattern
+
+### HLS Flags
+
+<CodeGroup>
+```bash Delete old segments
+ffmpeg -i input.mp4 -f hls -hls_flags delete_segments output.m3u8
+```
+
+```bash Single file mode
+ffmpeg -i input.mp4 -f hls -hls_flags single_file output.m3u8
+```
+
+```bash Independent segments (for LL-HLS)
+ffmpeg -i input.mp4 -f hls -hls_flags independent_segments output.m3u8
+```
+</CodeGroup>
+
+<Note>
+Use `-flags +cgop` and `-g` to ensure closed GOP structure for proper HLS segmentation.
+</Note>
+
+## Multi-Bitrate HLS
+
+Create adaptive bitrate streaming with multiple quality levels.
+
+```bash Multi-bitrate HLS
+ffmpeg -i input.mp4 \
+  -filter_complex \
+  "[0:v]split=3[v1][v2][v3]; \
+   [v1]scale=1920:1080[v1out]; \
+   [v2]scale=1280:720[v2out]; \
+   [v3]scale=854:480[v3out]" \
+  -map "[v1out]" -c:v:0 libx264 -b:v:0 5000k -maxrate:v:0 5350k -bufsize:v:0 7500k \
+  -map "[v2out]" -c:v:1 libx264 -b:v:1 2800k -maxrate:v:1 2996k -bufsize:v:1 4200k \
+  -map "[v3out]" -c:v:2 libx264 -b:v:2 1400k -maxrate:v:2 1498k -bufsize:v:2 2100k \
+  -map a:0 -c:a:0 aac -b:a:0 128k \
+  -map a:0 -c:a:1 aac -b:a:1 128k \
+  -map a:0 -c:a:2 aac -b:a:2 96k \
+  -f hls -hls_time 4 -hls_list_size 0 \
+  -var_stream_map "v:0,a:0 v:1,a:1 v:2,a:2" \
+  -master_pl_name master.m3u8 \
+  -hls_segment_filename "stream_%v/segment_%03d.ts" \
+  stream_%v.m3u8
+```
+
+**This creates:**
+- 1080p @ 5 Mbps
+- 720p @ 2.8 Mbps  
+- 480p @ 1.4 Mbps
+- Master playlist that switches between qualities
+
+## DASH Streaming
+
+MPEG-DASH is an international standard for adaptive streaming.
+
+### Basic DASH Setup
+
+<Steps>
+  <Step title="Generate DASH manifest and segments">
+    ```bash
+    ffmpeg -i input.mp4 \
+      -c:v libx264 -c:a aac \
+      -f dash -seg_duration 4 \
+      -use_template 1 -use_timeline 1 \
+      output.mpd
+    ```
+  </Step>
+
+  <Step title="DASH with custom settings">
+    ```bash
+    ffmpeg -i input.mp4 \
+      -c:v libx264 -preset fast -g 48 \
+      -c:a aac -b:a 128k \
+      -f dash \
+      -seg_duration 6 \
+      -init_seg_name 'init-$RepresentationID$.m4s' \
+      -media_seg_name 'chunk-$RepresentationID$-$Number%05d$.m4s' \
+      manifest.mpd
+    ```
+  </Step>
+</Steps>
+
+### Multi-Bitrate DASH
+
+```bash DASH adaptive streaming
+ffmpeg -i input.mp4 \
+  -map 0:v -map 0:v -map 0:v -map 0:a \
+  -c:v libx264 -preset medium \
+  -b:v:0 4000k -s:v:0 1920x1080 \
+  -b:v:1 2000k -s:v:1 1280x720 \
+  -b:v:2 1000k -s:v:2 854x480 \
+  -c:a aac -b:a 128k \
+  -f dash -seg_duration 4 \
+  -use_template 1 -use_timeline 1 \
+  -adaptation_sets "id=0,streams=v id=1,streams=a" \
+  manifest.mpd
+```
+
+### DASH Options
+
+- `-seg_duration` - Segment duration in seconds
+- `-use_template` - Use SegmentTemplate (1) instead of SegmentList
+- `-use_timeline` - Use SegmentTimeline for accurate timing
+- `-adaptation_sets` - Group streams into adaptation sets
+- `-dash_segment_type` - Segment type (`auto`, `mp4`, `webm`)
+
+<Note>
+DASH supports both MP4 and WebM containers. Use WebM for VP9/AV1 content.
+</Note>
+
+## RTSP Streaming
+
+RTSP is used for IP cameras and professional streaming.
+
+### RTSP Server (Announce)
+
+```bash Stream to RTSP server
+ffmpeg -re -i input.mp4 \
+  -c:v libx264 -preset veryfast -tune zerolatency \
+  -c:a aac \
+  -f rtsp rtsp://server:8554/live.sdp
+```
+
+### RTSP Client (Read)
+
+```bash Read from RTSP stream
+ffmpeg -rtsp_transport tcp -i rtsp://camera.local/stream \
+  -c:v copy -c:a copy output.mp4
+```
+
+```bash RTSP with UDP transport
+ffmpeg -rtsp_transport udp -i rtsp://camera.local/stream \
+  -c copy output.mp4
+```
+
+**RTSP Transport Options:**
+- `tcp` - TCP (reliable, higher latency)
+- `udp` - UDP (lower latency, may drop packets)
+- `http` - HTTP tunneling (for proxies)
+
+## SRT Streaming
+
+SRT provides low-latency streaming with error correction.
+
+<CodeGroup>
+```bash SRT listener (server)
+ffmpeg -re -i input.mp4 -c copy -f mpegts "srt://0.0.0.0:9999?mode=listener"
+```
+
+```bash SRT caller (client)
+ffmpeg -i "srt://server:9999?mode=caller" -c copy output.mp4
+```
+
+```bash SRT with options
+ffmpeg -re -i input.mp4 -c copy -f mpegts \
+  "srt://server:9999?pkt_size=1316&latency=500"
+```
+</CodeGroup>
+
+**SRT Options:**
+- `mode` - `listener`, `caller`, or `rendezvous`
+- `latency` - Transmission latency in milliseconds
+- `pkt_size` - Packet size in bytes
+- `passphrase` - Encryption passphrase
+
+## UDP/RTP Streaming
+
+Low-level streaming for local networks.
+
+```bash Stream via UDP
+ffmpeg -re -i input.mp4 -c copy -f mpegts udp://239.255.0.1:1234
+```
+
+```bash Stream via RTP
+ffmpeg -re -i input.mp4 \
+  -c:v libx264 -c:a aac \
+  -f rtp rtp://239.255.0.1:5004
+```
+
+```bash RTP with SDP file
+ffmpeg -re -i input.mp4 \
+  -c:v libx264 -c:a aac \
+  -f rtp rtp://239.255.0.1:5004 \
+  -sdp_file stream.sdp
+```
+
+<Warning>
+UDP streaming may drop packets on unreliable networks. Use TCP-based protocols for internet streaming.
+</Warning>
+
+## Streaming Best Practices
+
+<Steps>
+  <Step title="Use appropriate GOP size">
+    Set keyframe interval to match segment duration:
+    ```bash
+    ffmpeg -i input.mp4 -g 60 -hls_time 2 output.m3u8
+    ```
+    
+    For 30fps, `-g 60` = 2 second segments
+  </Step>
+
+  <Step title="Disable scene change detection">
+    Prevents unexpected keyframes:
+    ```bash
+    ffmpeg -i input.mp4 -sc_threshold 0 -g 60 output.m3u8
+    ```
+  </Step>
+
+  <Step title="Use closed GOP">
+    Required for proper HLS/DASH segmentation:
+    ```bash
+    ffmpeg -i input.mp4 -flags +cgop -g 60 output.m3u8
+    ```
+  </Step>
+
+  <Step title="Set buffer size correctly">
+    Use 2x bitrate for `-bufsize`:
+    ```bash
+    ffmpeg -i input.mp4 -b:v 3000k -maxrate 3000k -bufsize 6000k output.m3u8
+    ```
+  </Step>
+</Steps>
+
+## Low-Latency Streaming
+
+Optimize for minimal delay.
+
+```bash Ultra-low latency configuration
+ffmpeg -re -i input.mp4 \
+  -c:v libx264 -preset ultrafast -tune zerolatency \
+  -b:v 2500k -maxrate 2500k -bufsize 2500k \
+  -g 30 -keyint_min 30 -sc_threshold 0 \
+  -c:a aac -b:a 128k -ar 44100 \
+  -f flv rtmp://live.example.com/app/key
+```
+
+**Low-latency tips:**
+- Use `-tune zerolatency`
+- Minimize GOP size (`-g 30` or less)
+- Use faster presets (`ultrafast`, `veryfast`)
+- Reduce buffer size
+- Consider SRT or WebRTC for sub-second latency
+
+## Streaming Quality Tiers
+
+Recommended bitrates for different quality levels:
+
+| Resolution | Bitrate | Framerate | Use Case |
+|------------|---------|-----------|----------|
+| 1920x1080 | 4500-6000k | 30fps | Full HD |
+| 1280x720 | 2500-4000k | 30fps | HD |
+| 854x480 | 1000-1500k | 30fps | SD |
+| 640x360 | 600-900k | 30fps | Low |
+
+<Note>
+Increase bitrates by 50% for 60fps content.
+</Note>
+
+## Monitoring Stream Health
+
+```bash Check stream with ffprobe
+ffprobe -v error -show_format -show_streams rtmp://live.example.com/app/key
+```
+
+```bash Monitor frame drops
+ffmpeg -re -i input.mp4 -c copy -f flv rtmp://server/app/key -report
+```
+
+```bash Test HLS playback
+ffplay http://localhost/stream/output.m3u8
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Encoding" icon="film" href="/guides/encoding">
+    Optimize encoding for streaming
+  </Card>
+  <Card title="Hardware Acceleration" icon="microchip" href="/guides/hardware-acceleration">
+    Use GPU encoding for live streams
+  </Card>
+  <Card title="Filtering" icon="filter" href="/guides/filtering">
+    Apply filters during streaming
+  </Card>
+  <Card title="Format Conversion" icon="repeat" href="/guides/format-conversion">
+    Prepare content for streaming
+  </Card>
+</CardGroup>

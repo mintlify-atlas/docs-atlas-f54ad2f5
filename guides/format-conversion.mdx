@@ -1,0 +1,476 @@
+---
+title: 'Format Conversion Guide'
+description: 'Learn how to convert between video container formats and codecs'
+---
+
+# Format Conversion Guide
+
+FFmpeg excels at converting between different container formats and codecs. This guide covers common conversion scenarios.
+
+## Understanding Formats
+
+A **container format** (MP4, MKV, AVI) stores video, audio, and metadata. A **codec** (H.264, VP9, AAC) is the compression method used within the container.
+
+<Note>
+List supported formats: `ffmpeg -formats`
+
+List supported codecs: `ffmpeg -codecs`
+</Note>
+
+## Stream Copy (No Re-encoding)
+
+The fastest conversion method uses `-c copy` to avoid re-encoding.
+
+### Basic Stream Copy
+
+<Steps>
+  <Step title="Simple container conversion">
+    ```bash
+    ffmpeg -i input.mp4 -c copy output.mkv
+    ```
+  </Step>
+
+  <Step title="Copy specific streams">
+    ```bash
+    ffmpeg -i input.mkv -c:v copy -c:a copy output.mp4
+    ```
+  </Step>
+
+  <Step title="Extract video only">
+    ```bash
+    ffmpeg -i input.mp4 -c:v copy -an output_video.mp4
+    ```
+  </Step>
+</Steps>
+
+### When Stream Copy Works
+
+Stream copy is supported when:
+- Source codec is compatible with target container
+- No filtering or processing is needed
+- No quality changes required
+
+<CodeGroup>
+```bash MKV to MP4
+ffmpeg -i input.mkv -c copy output.mp4
+```
+
+```bash AVI to MP4
+ffmpeg -i input.avi -c copy output.mp4
+```
+
+```bash Extract segment without re-encoding
+ffmpeg -i input.mp4 -ss 00:01:00 -t 30 -c copy output.mp4
+```
+</CodeGroup>
+
+<Warning>
+Some codec+container combinations are incompatible. For example, MP4 doesn't support Theora video or Vorbis audio.
+</Warning>
+
+## Common Container Conversions
+
+### MP4 Conversions
+
+<CodeGroup>
+```bash AVI to MP4
+ffmpeg -i input.avi -c:v libx264 -c:a aac output.mp4
+```
+
+```bash MKV to MP4
+ffmpeg -i input.mkv -c:v copy -c:a aac output.mp4
+```
+
+```bash MOV to MP4
+ffmpeg -i input.mov -c copy output.mp4
+```
+</CodeGroup>
+
+### MKV Conversions
+
+```bash MP4 to MKV (copy)
+ffmpeg -i input.mp4 -c copy output.mkv
+```
+
+```bash AVI to MKV
+ffmpeg -i input.avi -c:v copy -c:a copy output.mkv
+```
+
+```bash Multiple audio tracks
+ffmpeg -i video.mp4 -i audio1.aac -i audio2.aac \
+  -map 0:v -map 1:a -map 2:a -c copy output.mkv
+```
+
+<Note>
+MKV (Matroska) is highly flexible and supports virtually any codec combination.
+</Note>
+
+### WebM Conversions
+
+WebM requires VP8/VP9 video and Vorbis/Opus audio.
+
+<CodeGroup>
+```bash MP4 to WebM (VP9)
+ffmpeg -i input.mp4 -c:v libvpx-vp9 -b:v 2M -c:a libopus output.webm
+```
+
+```bash WebM with quality settings
+ffmpeg -i input.mp4 -c:v libvpx-vp9 -crf 30 -b:v 0 \
+  -c:a libopus -b:a 128k output.webm
+```
+
+```bash Two-pass WebM
+ffmpeg -i input.mp4 -c:v libvpx-vp9 -b:v 2M -pass 1 -f webm /dev/null
+ffmpeg -i input.mp4 -c:v libvpx-vp9 -b:v 2M -pass 2 \
+  -c:a libopus -b:a 128k output.webm
+```
+</CodeGroup>
+
+### AVI Conversions
+
+```bash Modern MP4 to AVI
+ffmpeg -i input.mp4 -c:v mpeg4 -vtag xvid -q:v 5 -c:a libmp3lame output.avi
+```
+
+```bash AVI to MP4 (modern)
+ffmpeg -i input.avi -c:v libx264 -crf 23 -c:a aac output.mp4
+```
+
+## Codec Conversions
+
+### Video Codec Changes
+
+<CodeGroup>
+```bash H.264 to HEVC
+ffmpeg -i input_h264.mp4 -c:v libx265 -crf 28 -c:a copy output_hevc.mp4
+```
+
+```bash H.264 to VP9
+ffmpeg -i input.mp4 -c:v libvpx-vp9 -crf 30 -b:v 0 \
+  -c:a libopus output.webm
+```
+
+```bash H.264 to AV1
+ffmpeg -i input.mp4 -c:v libaom-av1 -crf 30 -b:v 0 \
+  -c:a copy output.mkv
+```
+</CodeGroup>
+
+### Audio Codec Changes
+
+<CodeGroup>
+```bash AAC to MP3
+ffmpeg -i input.m4a -c:a libmp3lame -q:a 2 output.mp3
+```
+
+```bash MP3 to AAC
+ffmpeg -i input.mp3 -c:a aac -b:a 192k output.m4a
+```
+
+```bash Any audio to WAV
+ffmpeg -i input.mp3 -c:a pcm_s16le output.wav
+```
+
+```bash WAV to FLAC (lossless)
+ffmpeg -i input.wav -c:a flac -compression_level 8 output.flac
+```
+</CodeGroup>
+
+## Resolution and Quality Changes
+
+### Change Resolution
+
+<CodeGroup>
+```bash 4K to 1080p
+ffmpeg -i input_4k.mp4 -vf scale=1920:1080 -c:v libx264 -crf 23 \
+  -c:a copy output_1080p.mp4
+```
+
+```bash 1080p to 720p (keep aspect)
+ffmpeg -i input.mp4 -vf scale=-2:720 -c:v libx264 -crf 23 \
+  -c:a copy output_720p.mp4
+```
+
+```bash Downscale to 480p
+ffmpeg -i input.mp4 -vf scale=854:480 -c:v libx264 -preset medium -crf 23 \
+  -c:a aac -b:a 128k output_480p.mp4
+```
+</CodeGroup>
+
+### Change Bitrate
+
+```bash High quality to compressed
+ffmpeg -i input_high.mp4 -b:v 2M -maxrate 2M -bufsize 4M \
+  -c:a aac -b:a 128k output_compressed.mp4
+```
+
+```bash Reduce audio bitrate
+ffmpeg -i input.mp4 -c:v copy -c:a aac -b:a 96k output.mp4
+```
+
+## Frame Rate Conversion
+
+<CodeGroup>
+```bash 60fps to 30fps
+ffmpeg -i input_60fps.mp4 -r 30 -c:v libx264 -crf 23 output_30fps.mp4
+```
+
+```bash 24fps to 60fps (interpolate)
+ffmpeg -i input_24fps.mp4 -filter:v "minterpolate=fps=60" \
+  -c:v libx264 -crf 23 output_60fps.mp4
+```
+
+```bash Variable to constant frame rate
+ffmpeg -i input_vfr.mp4 -vsync cfr -r 30 -c:v libx264 -crf 23 output_cfr.mp4
+```
+</CodeGroup>
+
+## Batch Conversion
+
+Convert multiple files at once.
+
+### Bash Loop
+
+```bash Convert all MKV to MP4
+for file in *.mkv; do
+  ffmpeg -i "$file" -c:v libx264 -crf 23 -c:a aac "${file%.mkv}.mp4"
+done
+```
+
+```bash Convert all videos to WebM
+for file in *.{mp4,avi,mov}; do
+  [ -f "$file" ] && ffmpeg -i "$file" -c:v libvpx-vp9 -crf 30 \
+    -c:a libopus "${file%.*}.webm"
+done
+```
+
+### Parallel Processing
+
+```bash Using GNU parallel
+ls *.mkv | parallel ffmpeg -i {} -c:v libx264 -crf 23 -c:a aac {.}.mp4
+```
+
+<Note>
+For large batch operations, consider using GNU Parallel for multi-core processing.
+</Note>
+
+## Lossless Conversions
+
+Preserve original quality without re-encoding.
+
+### Lossless Video
+
+<CodeGroup>
+```bash Lossless H.264
+ffmpeg -i input.avi -c:v libx264 -preset ultrafast -qp 0 lossless.mp4
+```
+
+```bash Lossless FFV1 (archival)
+ffmpeg -i input.mp4 -c:v ffv1 -level 3 -c:a flac archive.mkv
+```
+
+```bash Lossless HEVC
+ffmpeg -i input.mp4 -c:v libx265 -x265-params lossless=1 output.mp4
+```
+</CodeGroup>
+
+### Lossless Audio
+
+```bash Convert to FLAC
+ffmpeg -i input.mp3 -c:a flac output.flac
+```
+
+```bash Convert to ALAC (Apple Lossless)
+ffmpeg -i input.wav -c:a alac output.m4a
+```
+
+## Handling Subtitles
+
+### Convert with Subtitles
+
+<CodeGroup>
+```bash Copy subtitles
+ffmpeg -i input.mkv -c:v copy -c:a copy -c:s copy output.mp4
+```
+
+```bash Extract subtitles
+ffmpeg -i input.mkv -map 0:s:0 subtitles.srt
+```
+
+```bash Burn subtitles into video
+ffmpeg -i input.mp4 -vf subtitles=input.srt -c:a copy output.mp4
+```
+</CodeGroup>
+
+### Subtitle Format Conversion
+
+```bash SRT to ASS
+ffmpeg -i subtitles.srt subtitles.ass
+```
+
+```bash VobSub to SRT (requires OCR)
+ffmpeg -i input.mkv -map 0:s:0 output.srt
+```
+
+<Warning>
+Not all subtitle formats work in all containers. MP4 supports mov_text, MKV supports most formats.
+</Warning>
+
+## Advanced Conversions
+
+### Multiple Output Files
+
+Create several versions in one pass.
+
+```bash Multiple qualities
+ffmpeg -i input.mp4 \
+  -c:v libx264 -b:v 5M -s 1920x1080 output_1080p.mp4 \
+  -c:v libx264 -b:v 2M -s 1280x720 output_720p.mp4 \
+  -c:v libx264 -b:v 1M -s 854x480 output_480p.mp4
+```
+
+### Extract and Convert
+
+<CodeGroup>
+```bash Extract audio as MP3
+ffmpeg -i input.mp4 -vn -c:a libmp3lame -q:a 0 audio.mp3
+```
+
+```bash Extract video only
+ffmpeg -i input.mp4 -an -c:v copy video_only.mp4
+```
+
+```bash Extract frames as images
+ffmpeg -i input.mp4 -vf fps=1 frame_%04d.png
+```
+</CodeGroup>
+
+### Concatenate and Convert
+
+```bash Concatenate multiple files
+# Create file list
+echo "file 'video1.mp4'" > list.txt
+echo "file 'video2.mp4'" >> list.txt
+echo "file 'video3.mp4'" >> list.txt
+
+# Concatenate
+ffmpeg -f concat -safe 0 -i list.txt -c copy output.mp4
+```
+
+```bash Concatenate with re-encoding
+ffmpeg -i video1.mp4 -i video2.mp4 -filter_complex \
+  "[0:v][0:a][1:v][1:a]concat=n=2:v=1:a=1[v][a]" \
+  -map "[v]" -map "[a]" output.mp4
+```
+
+## Format Compatibility
+
+### Codec-Container Matrix
+
+| Container | H.264 | HEVC | VP9 | AV1 | AAC | MP3 | Opus |
+|-----------|-------|------|-----|-----|-----|-----|------|
+| MP4 | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ❌ |
+| MKV | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| WebM | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ |
+| AVI | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
+| MOV | ✅ | ✅ | ❌ | ✅ | ✅ | ✅ | ❌ |
+
+### Device Compatibility
+
+<Steps>
+  <Step title="For maximum compatibility (all devices)">
+    ```bash
+    ffmpeg -i input.mkv -c:v libx264 -profile:v baseline -level 3.0 \
+      -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart output.mp4
+    ```
+  </Step>
+
+  <Step title="For modern devices (2015+)">
+    ```bash
+    ffmpeg -i input.mkv -c:v libx264 -profile:v high -level 4.1 \
+      -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart output.mp4
+    ```
+  </Step>
+
+  <Step title="For web streaming">
+    ```bash
+    ffmpeg -i input.mp4 -c:v libx264 -crf 23 -preset medium \
+      -c:a aac -b:a 128k -movflags +faststart output.mp4
+    ```
+  </Step>
+</Steps>
+
+<Note>
+`-movflags +faststart` moves the moov atom to the beginning for faster web streaming.
+</Note>
+
+## Troubleshooting
+
+### Check File Information
+
+```bash Detailed file info
+ffprobe -v error -show_format -show_streams input.mp4
+```
+
+```bash Quick codec check
+ffprobe -v error -select_streams v:0 -show_entries stream=codec_name \
+  -of default=nw=1:nk=1 input.mp4
+```
+
+### Fix Common Issues
+
+<CodeGroup>
+```bash Fix incompatible pixel format
+ffmpeg -i input.mp4 -pix_fmt yuv420p -c:v libx264 -c:a copy output.mp4
+```
+
+```bash Fix audio sync issues
+ffmpeg -i input.mp4 -c:v copy -c:a aac -async 1 output.mp4
+```
+
+```bash Fix corrupted file
+ffmpeg -err_detect ignore_err -i corrupted.mp4 -c copy repaired.mp4
+```
+</CodeGroup>
+
+## Performance Tips
+
+<Steps>
+  <Step title="Use stream copy when possible">
+    Avoid re-encoding if formats are compatible:
+    ```bash
+    ffmpeg -i input.mkv -c copy output.mp4
+    ```
+  </Step>
+
+  <Step title="Choose appropriate presets">
+    Faster presets for large batches:
+    ```bash
+    ffmpeg -i input.avi -c:v libx264 -preset veryfast output.mp4
+    ```
+  </Step>
+
+  <Step title="Use hardware acceleration">
+    Leverage GPU encoding:
+    ```bash
+    ffmpeg -i input.mp4 -c:v h264_nvenc -preset p4 output.mp4
+    ```
+  </Step>
+</Steps>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Encoding" icon="film" href="/guides/encoding">
+    Advanced encoding techniques
+  </Card>
+  <Card title="Hardware Acceleration" icon="microchip" href="/guides/hardware-acceleration">
+    Speed up conversions with GPU
+  </Card>
+  <Card title="Streaming" icon="broadcast-tower" href="/guides/streaming">
+    Convert for streaming protocols
+  </Card>
+  <Card title="Filtering" icon="filter" href="/guides/filtering">
+    Apply filters during conversion
+  </Card>
+</CardGroup>

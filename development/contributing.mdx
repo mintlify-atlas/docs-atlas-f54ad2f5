@@ -1,0 +1,324 @@
+---
+title: Contributing to FFmpeg
+description: Guidelines for submitting patches, participating in code review, and contributing to the FFmpeg project
+---
+
+FFmpeg welcomes contributions from developers worldwide. This guide explains how to submit patches and participate in the development process.
+
+## Submission Channels
+
+<Warning>
+  **GitHub Pull Requests Are Not Accepted**
+  
+  Patches must be submitted to [Forgejo](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls) or the [ffmpeg-devel mailing list](https://ffmpeg.org/mailman/listinfo/ffmpeg-devel). GitHub pull requests are not part of our review process and **will be ignored**.
+</Warning>
+
+### Preferred Methods
+
+<Tabs>
+  <Tab title="Forgejo (Recommended)">
+    Submit pull requests to the official Forgejo instance:
+    
+    **URL:** [https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls](https://code.ffmpeg.org/FFmpeg/FFmpeg/pulls)
+    
+    This is the modern, web-based option for patch submission.
+  </Tab>
+  
+  <Tab title="Mailing List">
+    Use `git format-patch` or `git send-email` to submit to:
+    
+    **List:** [ffmpeg-devel@ffmpeg.org](mailto:ffmpeg-devel@ffmpeg.org)
+    
+    See the [mailing list information](https://ffmpeg.org/mailman/listinfo/ffmpeg-devel) for subscription details.
+  </Tab>
+</Tabs>
+
+## Preparing Your Patch
+
+### Using Git Format-Patch
+
+Generate properly formatted patches:
+
+```bash
+# Create a patch for the last commit
+git format-patch -1
+
+# Create patches for the last 3 commits
+git format-patch -3
+
+# Create a patch with sign-off
+git format-patch -s -1
+```
+
+### Using Git Send-Email
+
+<Steps>
+  <Step title="Configure git send-email">
+    Set up your email configuration. See [git-send-email.io](https://git-send-email.io/) for detailed setup.
+    
+    For Gmail users, see [this guide](https://shallowsky.com/blog/tech/email/gmail-app-passwds.html) on app passwords.
+  </Step>
+
+  <Step title="Send your patch">
+    ```bash
+    git send-email --to=ffmpeg-devel@ffmpeg.org 0001-your-patch.patch
+    ```
+  </Step>
+</Steps>
+
+### Alternative: Email Client Method
+
+If `git send-email` is not available, create patches that work with email clients:
+
+```bash
+git format-patch -s -o "outputfolder" \
+  --add-header "X-Unsent: 1" \
+  --suffix .eml \
+  --to ffmpeg-devel@ffmpeg.org \
+  -1 1a2b3c4d
+```
+
+Then open the `.eml` file with your email client and send it.
+
+<Note>
+  Tested with Outlook and Thunderbird (with X-Unsent extension).
+</Note>
+
+## Patch Requirements
+
+### What Makes a Good Patch
+
+<AccordionGroup>
+  <Accordion title="Single Logical Change">
+    Each patch should contain a single, self-contained change. Do not mix unrelated changes in one patch.
+    
+    **Good:**
+    - One patch fixes a bug in the H.264 decoder
+    - Another patch adds a new option to ffmpeg.c
+    
+    **Bad:**
+    - One patch that both fixes the decoder AND adds the option
+  </Accordion>
+
+  <Accordion title="Proper Commit Message">
+    Format:
+    ```
+    area changed: short 1 line description
+
+    details describing what and why and giving references.
+    ```
+    
+    - Focus on **why**, not just **what**
+    - Reference bug IDs or CVEs if applicable
+    - Reference mailing list threads for long discussions
+  </Accordion>
+
+  <Accordion title="Sign-Off Required">
+    All patches must be signed off:
+    ```bash
+    git commit -s
+    ```
+    
+    See the [Linux kernel sign-off documentation](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/plain/Documentation/process/submitting-patches.rst) for what sign-off means.
+  </Accordion>
+
+  <Accordion title="Testing">
+    Before submitting:
+    
+    1. **Run FATE tests:**
+       ```bash
+       make fate
+       ```
+    
+    2. **Use patcheck tool:**
+       ```bash
+       tools/patcheck your-patch.patch
+       ```
+    
+    3. **Test against latest master:**
+       ```bash
+       git rebase origin/master
+       ```
+  </Accordion>
+</AccordionGroup>
+
+## Patch Submission Checklist
+
+Before submitting, verify:
+
+<Tabs>
+  <Tab title="Essential">
+    - [ ] Does `make fate` pass?
+    - [ ] Was the patch generated with `git format-patch`?
+    - [ ] Did you sign-off your patch? (`git commit -s`)
+    - [ ] Clear commit message provided?
+    - [ ] Patch is against latest git master?
+    - [ ] Are you subscribed to ffmpeg-devel?
+  </Tab>
+  
+  <Tab title="Quality">
+    - [ ] Changes are minimal and necessary?
+    - [ ] No functional + cosmetic changes mixed?
+    - [ ] No tabs or trailing whitespace added?
+    - [ ] Proper license header on new files?
+    - [ ] Alphabetical order maintained in lists?
+  </Tab>
+  
+  <Tab title="Documentation">
+    - [ ] Patch description explains what and why?
+    - [ ] If fixing a bug: verbose analysis provided?
+    - [ ] If fixing a bug: test case or sample provided?
+    - [ ] If adding feature: example usage provided?
+    - [ ] Documentation updated if behavior changed?
+  </Tab>
+  
+  <Tab title="Testing">
+    - [ ] Tested against damaged data?
+    - [ ] Tested against sample files?
+    - [ ] If speed-critical: benchmarks provided?
+    - [ ] Tested with valgrind or Address Sanitizer?
+    - [ ] If NASM code: tested with `--disable-x86asm`?
+  </Tab>
+</Tabs>
+
+## Code Review Process
+
+### How Review Works
+
+<Steps>
+  <Step title="Patch Posted">
+    Your patch is posted to Forgejo or ffmpeg-devel mailing list.
+  </Step>
+
+  <Step title="Community Review">
+    Developers review and comment on your patch. You should:
+    - Monitor the mailing list for feedback
+    - Address all review comments
+    - Submit revised versions if requested
+  </Step>
+
+  <Step title="Revision Process">
+    When resubmitting:
+    - Send each revision as a new patch
+    - Include version number: `[PATCH v2]`
+    - Summarize changes from previous version
+    - **Do not** make unrelated changes during revision
+  </Step>
+
+  <Step title="Approval and Commit">
+    Once approved:
+    - A developer with commit access will apply your patch
+    - You'll receive confirmation on the mailing list
+  </Step>
+</Steps>
+
+### Review Timeline
+
+<Info>
+  **Wait times before committing:**
+  - **12 hours:** Build failures and security fixes
+  - **3 days:** Small changes
+  - **1 week:** Large patches
+  
+  Maintainers can request more time for review.
+</Info>
+
+### If Your Patch Is Ignored
+
+- Wait a few days for initial reaction
+- Send a polite reminder
+- Consider reviewing other patches to help the community
+- Ask for feedback on specific aspects
+
+## Mailing List Participation
+
+### Subscribe to ffmpeg-devel
+
+<Warning>
+  The list is **subscribers only** due to spam. Non-subscriber messages are held for moderation.
+</Warning>
+
+**Subscribe:** [https://lists.ffmpeg.org/mailman/listinfo/ffmpeg-devel](https://lists.ffmpeg.org/mailman/listinfo/ffmpeg-devel)
+
+**Benefits:**
+- Your patches post immediately (no moderation delay)
+- See comments and discussions on your contributions
+- Learn from other developers' patches and discussions
+- Stay informed about project developments
+
+### Optional: Subscribe to ffmpeg-cvslog
+
+Receive diffs of all commits:
+
+**Subscribe:** [https://lists.ffmpeg.org/mailman/listinfo/ffmpeg-cvslog](https://lists.ffmpeg.org/mailman/listinfo/ffmpeg-cvslog)
+
+Useful for reviewing all codebase changes, but not mandatory.
+
+## Licensing
+
+### Compatible Licenses
+
+Contributions should be licensed under:
+
+<CardGroup cols={2}>
+  <Card title="Preferred: LGPL 2.1+" icon="scale-balanced">
+    [LGPL 2.1](http://www.gnu.org/licenses/lgpl-2.1.html) with "or any later version" clause
+  </Card>
+  <Card title="Alternative: ISC/MIT" icon="file-certificate">
+    Gift-style licenses: [ISC](http://opensource.org/licenses/isc-license.txt) or [MIT](http://mit-license.org/)
+  </Card>
+  <Card title="Acceptable: GPL 2+" icon="scale-unbalanced">
+    [GPL 2](http://www.gnu.org/licenses/gpl-2.0.html) with "or any later version" clause (LGPL preferred)
+  </Card>
+</CardGroup>
+
+### New Files
+
+<Warning>
+  Always add a proper license header to new files. Use an existing file as a template—do not copy from random sources.
+</Warning>
+
+## Advanced Topics
+
+### Crediting Authors
+
+- Set correct author: `git commit --author="Name <email>"`
+- Credit researchers who find bugs in commit messages
+- Reply on ffmpeg-devel when you apply someone else's patch
+
+### For Committers
+
+<Note>
+  These guidelines apply to developers with commit access:
+</Note>
+
+**Do NOT:**
+- Commit code that breaks compilation
+- Commit code that breaks FATE tests
+- Commit to areas maintained by others without permission
+- Mix cosmetic and functional changes
+
+**Do:**
+- Check FATE before pushing
+- Test your code adequately
+- Credit patch authors properly
+- Update MAINTAINERS file if needed
+
+## Getting Help
+
+For more information:
+
+<CardGroup cols={2}>
+  <Card title="Developer Documentation" icon="book" href="https://ffmpeg.org/developer.html">
+    Complete developer guide and policies
+  </Card>
+  <Card title="Code Style Guide" icon="paintbrush" href="/development/code-style">
+    Coding standards and formatting rules
+  </Card>
+  <Card title="Testing Guide" icon="flask" href="/development/testing">
+    Learn about the FATE testing system
+  </Card>
+  <Card title="Building from Source" icon="hammer" href="/development/building-from-source">
+    Set up your development environment
+  </Card>
+</CardGroup>

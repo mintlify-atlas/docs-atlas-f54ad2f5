@@ -1,0 +1,513 @@
+---
+title: 'Hardware Acceleration Guide'
+description: 'Learn how to use GPU acceleration with NVENC, QSV, VAAPI, and other hardware encoders'
+---
+
+# Hardware Acceleration Guide
+
+Hardware acceleration uses GPU or dedicated chips to dramatically speed up video encoding, decoding, and processing.
+
+## Available Hardware Acceleration APIs
+
+FFmpeg supports multiple hardware acceleration frameworks:
+
+- **NVENC/NVDEC** - NVIDIA GPU encoding/decoding
+- **QSV** - Intel Quick Sync Video
+- **VAAPI** - Video Acceleration API (Linux, Intel/AMD)
+- **VideoToolbox** - Apple hardware acceleration (macOS/iOS)
+- **AMF** - AMD Advanced Media Framework
+- **MediaCodec** - Android hardware codecs
+
+<Note>
+Check available hardware acceleration: `ffmpeg -hwaccels`
+</Note>
+
+## NVIDIA NVENC
+
+NVENC provides high-performance encoding on NVIDIA GPUs (GTX 600 series and newer).
+
+### H.264 NVENC Encoding
+
+<Steps>
+  <Step title="Basic NVENC encoding">
+    ```bash
+    ffmpeg -i input.mp4 -c:v h264_nvenc -preset p4 -b:v 5M output.mp4
+    ```
+  </Step>
+
+  <Step title="Quality-based encoding (CQP)">
+    ```bash
+    ffmpeg -i input.mp4 -c:v h264_nvenc -preset p7 -cq 23 output.mp4
+    ```
+  </Step>
+
+  <Step title="Two-pass encoding">
+    ```bash
+    ffmpeg -i input.mp4 -c:v h264_nvenc -preset p7 -b:v 4M \
+      -multipass fullres output.mp4
+    ```
+  </Step>
+</Steps>
+
+### NVENC Presets
+
+NVENC presets range from fastest to highest quality:
+
+- `p1` - Fastest (lowest quality)
+- `p4` - Medium (balanced)
+- `p7` - Slowest (best quality)
+
+```bash NVENC preset comparison
+# Fast encoding
+ffmpeg -i input.mp4 -c:v h264_nvenc -preset p1 -b:v 5M fast.mp4
+
+# Balanced
+ffmpeg -i input.mp4 -c:v h264_nvenc -preset p4 -b:v 5M balanced.mp4
+
+# Best quality
+ffmpeg -i input.mp4 -c:v h264_nvenc -preset p7 -b:v 5M quality.mp4
+```
+
+<Note>
+Older NVENC versions use presets: `fast`, `medium`, `slow`, `hq`, `bd`, `ll`, `llhq`, `lossless`
+</Note>
+
+### HEVC NVENC
+
+```bash HEVC encoding with NVENC
+ffmpeg -i input.mp4 -c:v hevc_nvenc -preset p7 -cq 26 output.mp4
+```
+
+```bash 10-bit HEVC
+ffmpeg -i input.mp4 -c:v hevc_nvenc -preset p7 \
+  -profile:v main10 -pix_fmt p010le -cq 24 output.mp4
+```
+
+### NVENC Rate Control Modes
+
+<CodeGroup>
+```bash Constant Quality (CQP)
+ffmpeg -i input.mp4 -c:v h264_nvenc -rc:v constqp -qp 23 output.mp4
+```
+
+```bash Variable Bitrate (VBR)
+ffmpeg -i input.mp4 -c:v h264_nvenc -rc:v vbr -b:v 5M -maxrate 7M output.mp4
+```
+
+```bash Constant Bitrate (CBR)
+ffmpeg -i input.mp4 -c:v h264_nvenc -rc:v cbr -b:v 5M output.mp4
+```
+</CodeGroup>
+
+**Rate control options:**
+- `constqp` - Constant Quantization Parameter (best quality)
+- `vbr` - Variable Bitrate (balanced)
+- `cbr` - Constant Bitrate (streaming)
+- `vbr_hq` - High Quality VBR
+
+### NVENC Advanced Options
+
+```bash Advanced NVENC configuration
+ffmpeg -i input.mp4 \
+  -c:v h264_nvenc \
+  -preset p7 \
+  -multipass fullres \
+  -rc:v vbr_hq \
+  -b:v 5M -maxrate 7M -bufsize 10M \
+  -spatial-aq 1 -temporal-aq 1 \
+  -rc-lookahead 32 \
+  -g 250 -bf 3 \
+  output.mp4
+```
+
+**Advanced options:**
+- `-multipass`: Two-pass mode (`fullres`, `quarter`)
+- `-spatial-aq`: Spatial adaptive quantization
+- `-temporal-aq`: Temporal adaptive quantization  
+- `-rc-lookahead`: Rate control lookahead frames
+- `-b_ref_mode`: B-frame reference mode
+
+<Warning>
+NVENC requires NVIDIA drivers 396.24 or newer for optimal performance.
+</Warning>
+
+## Intel Quick Sync Video (QSV)
+
+QSV uses Intel integrated graphics for hardware acceleration.
+
+### H.264 QSV Encoding
+
+<Steps>
+  <Step title="Basic QSV encoding">
+    ```bash
+    ffmpeg -i input.mp4 -c:v h264_qsv -preset medium -b:v 5M output.mp4
+    ```
+  </Step>
+
+  <Step title="Quality-based encoding (ICQ)">
+    ```bash
+    ffmpeg -i input.mp4 -c:v h264_qsv -preset slow -global_quality 23 output.mp4
+    ```
+  </Step>
+
+  <Step title="With hardware decode">
+    ```bash
+    ffmpeg -hwaccel qsv -c:v h264_qsv -i input.mp4 \
+      -c:v h264_qsv -preset medium -b:v 5M output.mp4
+    ```
+  </Step>
+</Steps>
+
+### QSV Rate Control Modes
+
+<CodeGroup>
+```bash Constant Quality (CQP)
+ffmpeg -i input.mp4 -c:v h264_qsv -q 23 output.mp4
+```
+
+```bash Intelligent Constant Quality (ICQ)
+ffmpeg -i input.mp4 -c:v h264_qsv -global_quality 23 output.mp4
+```
+
+```bash Variable Bitrate with Lookahead
+ffmpeg -i input.mp4 -c:v h264_qsv -look_ahead 1 -b:v 5M output.mp4
+```
+
+```bash Constant Bitrate (CBR)
+ffmpeg -i input.mp4 -c:v h264_qsv -b:v 5M -maxrate 5M output.mp4
+```
+</CodeGroup>
+
+### QSV Presets
+
+```bash QSV presets
+ffmpeg -i input.mp4 -c:v h264_qsv -preset veryfast output.mp4
+ffmpeg -i input.mp4 -c:v h264_qsv -preset medium output.mp4
+ffmpeg -i input.mp4 -c:v h264_qsv -preset veryslow output.mp4
+```
+
+Available presets: `veryfast`, `faster`, `fast`, `medium`, `slow`, `slower`, `veryslow`
+
+### HEVC QSV
+
+```bash HEVC encoding with QSV
+ffmpeg -i input.mp4 -c:v hevc_qsv -preset medium -global_quality 25 output.mp4
+```
+
+```bash 10-bit HEVC QSV
+ffmpeg -i input.mp4 -c:v hevc_qsv -profile:v main10 \
+  -global_quality 23 output.mp4
+```
+
+### AV1 QSV
+
+```bash AV1 encoding with QSV (12th gen Intel and newer)
+ffmpeg -i input.mp4 -c:v av1_qsv -preset medium -global_quality 30 output.mp4
+```
+
+<Note>
+QSV requires Intel Media SDK or oneVPL runtime library.
+</Note>
+
+## VAAPI (Linux)
+
+VAAPI provides hardware acceleration on Linux for Intel and AMD GPUs.
+
+### VAAPI Encoding Setup
+
+<Steps>
+  <Step title="Check VAAPI devices">
+    ```bash
+    ls /dev/dri/renderD*
+    ```
+  </Step>
+
+  <Step title="Basic VAAPI encoding">
+    ```bash
+    ffmpeg -vaapi_device /dev/dri/renderD128 -i input.mp4 \
+      -vf 'format=nv12,hwupload' \
+      -c:v h264_vaapi -b:v 5M output.mp4
+    ```
+  </Step>
+
+  <Step title="Hardware decode and encode">
+    ```bash
+    ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 \
+      -hwaccel_output_format vaapi -i input.mp4 \
+      -c:v h264_vaapi -b:v 5M output.mp4
+    ```
+  </Step>
+</Steps>
+
+### VAAPI Encoders
+
+<CodeGroup>
+```bash H.264 VAAPI
+ffmpeg -vaapi_device /dev/dri/renderD128 -i input.mp4 \
+  -vf 'format=nv12,hwupload' \
+  -c:v h264_vaapi -qp 23 output.mp4
+```
+
+```bash HEVC VAAPI
+ffmpeg -vaapi_device /dev/dri/renderD128 -i input.mp4 \
+  -vf 'format=nv12,hwupload' \
+  -c:v hevc_vaapi -qp 25 output.mp4
+```
+
+```bash VP9 VAAPI
+ffmpeg -vaapi_device /dev/dri/renderD128 -i input.mp4 \
+  -vf 'format=nv12,hwupload' \
+  -c:v vp9_vaapi -b:v 5M output.webm
+```
+</CodeGroup>
+
+### VAAPI Rate Control
+
+```bash VAAPI rate control modes
+# Constant QP
+ffmpeg -vaapi_device /dev/dri/renderD128 -i input.mp4 \
+  -vf 'format=nv12,hwupload' \
+  -c:v h264_vaapi -rc_mode CQP -qp 23 output.mp4
+
+# Constant Bitrate
+ffmpeg -vaapi_device /dev/dri/renderD128 -i input.mp4 \
+  -vf 'format=nv12,hwupload' \
+  -c:v h264_vaapi -rc_mode CBR -b:v 5M output.mp4
+
+# Variable Bitrate
+ffmpeg -vaapi_device /dev/dri/renderD128 -i input.mp4 \
+  -vf 'format=nv12,hwupload' \
+  -c:v h264_vaapi -rc_mode VBR -b:v 5M -maxrate 7M output.mp4
+```
+
+**VAAPI rc_mode options:**
+- `CQP` - Constant Quantization Parameter
+- `CBR` - Constant Bitrate
+- `VBR` - Variable Bitrate
+- `ICQ` - Intelligent Constant Quality
+- `QVBR` - Quality-defined Variable Bitrate
+
+### VAAPI Scaling
+
+```bash Hardware-accelerated scaling
+ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 \
+  -hwaccel_output_format vaapi -i input.mp4 \
+  -vf 'scale_vaapi=1280:720' \
+  -c:v h264_vaapi -b:v 3M output.mp4
+```
+
+<Warning>
+VAAPI requires appropriate Mesa drivers and may have limited codec support depending on GPU model.
+</Warning>
+
+## Apple VideoToolbox (macOS)
+
+VideoToolbox provides hardware acceleration on Apple devices.
+
+```bash H.264 VideoToolbox
+ffmpeg -i input.mp4 -c:v h264_videotoolbox -b:v 5M output.mp4
+```
+
+```bash HEVC VideoToolbox
+ffmpeg -i input.mp4 -c:v hevc_videotoolbox -b:v 4M output.mp4
+```
+
+```bash Quality-based encoding
+ffmpeg -i input.mp4 -c:v h264_videotoolbox -q:v 65 output.mp4
+```
+
+**VideoToolbox quality values:**
+- Range: 0-100 (higher = better quality)
+- Recommended: 60-80
+
+## Hardware Decoding
+
+Accelerate decoding with hardware decoders.
+
+### Generic Hardware Decode
+
+```bash Auto-detect hardware acceleration
+ffmpeg -hwaccel auto -i input.mp4 output.avi
+```
+
+```bash Specify hardware accel method
+ffmpeg -hwaccel cuda -i input.mp4 output.avi
+ffmpeg -hwaccel qsv -i input.mp4 output.avi
+ffmpeg -hwaccel vaapi -i input.mp4 output.avi
+```
+
+### NVIDIA NVDEC
+
+<CodeGroup>
+```bash H.264 CUVID decode
+ffmpeg -c:v h264_cuvid -i input.mp4 -c:v h264_nvenc output.mp4
+```
+
+```bash HEVC CUVID decode
+ffmpeg -c:v hevc_cuvid -i input.mp4 -c:v hevc_nvenc output.mp4
+```
+
+```bash Decode with GPU scaling
+ffmpeg -c:v h264_cuvid -resize 1280x720 -i input.mp4 \
+  -c:v h264_nvenc output.mp4
+```
+</CodeGroup>
+
+### Intel QSV Decode
+
+```bash Hardware decode and encode pipeline
+ffmpeg -hwaccel qsv -c:v h264_qsv -i input.mp4 \
+  -c:v hevc_qsv -b:v 5M output.mp4
+```
+
+### VAAPI Decode
+
+```bash VAAPI decode pipeline
+ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 \
+  -hwaccel_output_format vaapi -i input.mp4 \
+  -c:v h264_vaapi -b:v 5M output.mp4
+```
+
+<Note>
+Hardware decode-encode pipelines avoid CPU copies and provide maximum performance.
+</Note>
+
+## Hardware Filtering
+
+Apply filters on GPU for faster processing.
+
+### CUDA Filters
+
+```bash Scale with CUDA
+ffmpeg -hwaccel cuda -hwaccel_output_format cuda -i input.mp4 \
+  -vf "scale_cuda=1280:720" \
+  -c:v h264_nvenc output.mp4
+```
+
+```bash Overlay with CUDA
+ffmpeg -hwaccel cuda -i video.mp4 -i logo.png \
+  -filter_complex "[0:v]hwupload[v];[1:v]format=yuva420p,hwupload[logo];\
+  [v][logo]overlay_cuda=10:10" \
+  -c:v h264_nvenc output.mp4
+```
+
+### QSV Filters
+
+```bash Scale with QSV
+ffmpeg -hwaccel qsv -c:v h264_qsv -i input.mp4 \
+  -vf "scale_qsv=1280:720" \
+  -c:v h264_qsv output.mp4
+```
+
+### VAAPI Filters
+
+```bash Scale and denoise with VAAPI
+ffmpeg -hwaccel vaapi -hwaccel_device /dev/dri/renderD128 \
+  -hwaccel_output_format vaapi -i input.mp4 \
+  -vf "scale_vaapi=1280:720,denoise_vaapi" \
+  -c:v h264_vaapi output.mp4
+```
+
+## Performance Comparison
+
+Typical encoding performance (1080p H.264):
+
+| Method | Speed | Quality | CPU Usage |
+|--------|-------|---------|----------|
+| Software (x264 medium) | 1x | Excellent | 400% |
+| NVENC P7 | 4-6x | Very Good | 50% |
+| QSV Medium | 3-5x | Good | 40% |
+| VAAPI | 3-4x | Good | 45% |
+| VideoToolbox | 3-5x | Good | 30% |
+
+<Note>
+Speed multiplier is relative to real-time. 4x means encoding takes 25% of video duration.
+</Note>
+
+## Troubleshooting
+
+### Check Hardware Support
+
+```bash List hardware accelerations
+ffmpeg -hwaccels
+```
+
+```bash Check encoder availability
+ffmpeg -encoders | grep nvenc
+ffmpeg -encoders | grep qsv
+ffmpeg -encoders | grep vaapi
+```
+
+```bash Test hardware encoding
+ffmpeg -i input.mp4 -c:v h264_nvenc -f null -
+```
+
+### Common Issues
+
+<Steps>
+  <Step title="NVENC not found">
+    Ensure NVIDIA drivers 396.24+ are installed:
+    ```bash
+    nvidia-smi
+    ```
+  </Step>
+
+  <Step title="QSV initialization failed">
+    Install Intel Media SDK or oneVPL:
+    ```bash
+    # Ubuntu/Debian
+    sudo apt install intel-media-va-driver-non-free
+    ```
+  </Step>
+
+  <Step title="VAAPI device error">
+    Check device permissions:
+    ```bash
+    ls -l /dev/dri/renderD128
+    # Add user to video group if needed
+    sudo usermod -a -G video $USER
+    ```
+  </Step>
+</Steps>
+
+## Best Practices
+
+<Steps>
+  <Step title="Use hardware decode-encode pipelines">
+    Avoid CPU copies for best performance:
+    ```bash
+    ffmpeg -hwaccel cuda -i input.mp4 -c:v h264_nvenc output.mp4
+    ```
+  </Step>
+
+  <Step title="Choose appropriate quality settings">
+    Hardware encoders need higher bitrates than software:
+    ```bash
+    # Good quality NVENC
+    ffmpeg -i input.mp4 -c:v h264_nvenc -preset p7 -b:v 6M output.mp4
+    ```
+  </Step>
+
+  <Step title="Optimize for your use case">
+    - Streaming: Use CBR with lower latency
+    - Archival: Use CQP/ICQ with slower presets
+    - Real-time: Use fast presets with hardware decode
+  </Step>
+</Steps>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Encoding" icon="film" href="/guides/encoding">
+    Combine hardware acceleration with encoding techniques
+  </Card>
+  <Card title="Streaming" icon="broadcast-tower" href="/guides/streaming">
+    Use hardware encoding for live streams
+  </Card>
+  <Card title="Filtering" icon="filter" href="/guides/filtering">
+    Apply hardware-accelerated filters
+  </Card>
+  <Card title="Format Conversion" icon="repeat" href="/guides/format-conversion">
+    Fast format conversion with hardware
+  </Card>
+</CardGroup>

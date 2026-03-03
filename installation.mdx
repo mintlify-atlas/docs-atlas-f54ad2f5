@@ -1,0 +1,238 @@
+---
+title: Installing FFmpeg
+description: Install FFmpeg on Linux, macOS, or Windows
+---
+
+# Installing FFmpeg
+
+FFmpeg can be installed on most operating systems through package managers or by compiling from source.
+
+## Linux
+
+### Ubuntu/Debian
+
+Install FFmpeg using the apt package manager:
+
+<Steps>
+  <Step title="Update package list">
+    ```bash
+    sudo apt update
+    ```
+  </Step>
+  
+  <Step title="Install FFmpeg">
+    ```bash
+    sudo apt install ffmpeg
+    ```
+  </Step>
+</Steps>
+
+### Fedora/RHEL/CentOS
+
+Install FFmpeg using the yum or dnf package manager:
+
+<Steps>
+  <Step title="Enable RPM Fusion repository (if needed)">
+    ```bash
+    sudo dnf install https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm
+    ```
+  </Step>
+  
+  <Step title="Install FFmpeg">
+    ```bash
+    sudo dnf install ffmpeg
+    ```
+  </Step>
+</Steps>
+
+### Compile from Source (Linux)
+
+<Steps>
+  <Step title="Install build dependencies">
+    ```bash
+    sudo apt install build-essential yasm pkg-config
+    ```
+  </Step>
+  
+  <Step title="Download FFmpeg source">
+    ```bash
+    git clone https://git.ffmpeg.org/ffmpeg.git
+    cd ffmpeg
+    ```
+  </Step>
+  
+  <Step title="(Optional) Merge source plugins">
+    If you want to include source plugins:
+    ```bash
+    tools/merge-all-source-plugins
+    ```
+  </Step>
+  
+  <Step title="Configure build">
+    ```bash
+    ./configure
+    ```
+    
+    Run `./configure --help` to see all available options.
+  </Step>
+  
+  <Step title="Build FFmpeg">
+    ```bash
+    make
+    ```
+    
+    <Note>GNU Make 3.81 or later is required.</Note>
+  </Step>
+  
+  <Step title="Install FFmpeg">
+    ```bash
+    sudo make install
+    ```
+  </Step>
+</Steps>
+
+<Note>
+Non-system dependencies (e.g. libx264, libvpx) are disabled by default. Use configure flags to enable additional codec support.
+</Note>
+
+## macOS
+
+### Using Homebrew (Recommended)
+
+<Steps>
+  <Step title="Install Homebrew (if not installed)">
+    ```bash
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    ```
+  </Step>
+  
+  <Step title="Install FFmpeg">
+    ```bash
+    brew install ffmpeg
+    ```
+  </Step>
+</Steps>
+
+For additional codec support:
+
+```bash
+brew install ffmpeg --with-options
+```
+
+### Compile from Source (macOS)
+
+<Steps>
+  <Step title="Install Xcode Command Line Tools">
+    ```bash
+    xcode-select --install
+    ```
+  </Step>
+  
+  <Step title="Download FFmpeg source">
+    ```bash
+    git clone https://git.ffmpeg.org/ffmpeg.git
+    cd ffmpeg
+    ```
+  </Step>
+  
+  <Step title="Configure and build">
+    ```bash
+    ./configure
+    make
+    sudo make install
+    ```
+  </Step>
+</Steps>
+
+## Windows
+
+### Download Pre-built Binaries (Recommended)
+
+<Steps>
+  <Step title="Download FFmpeg">
+    Visit [ffmpeg.org](https://ffmpeg.org/download.html) and download the Windows build from a trusted source like:
+    - [gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
+    - [BtbN GitHub Releases](https://github.com/BtbN/FFmpeg-Builds/releases)
+  </Step>
+  
+  <Step title="Extract the archive">
+    Extract the downloaded archive to a location like `C:\ffmpeg`
+  </Step>
+  
+  <Step title="Add to PATH">
+    Add the `bin` folder to your system PATH:
+    1. Open System Properties > Environment Variables
+    2. Edit the PATH variable
+    3. Add `C:\ffmpeg\bin` (or your installation path)
+  </Step>
+</Steps>
+
+### Compile from Source (Windows)
+
+Compiling on Windows requires setting up a build environment:
+
+<Steps>
+  <Step title="Install MSYS2">
+    Download and install [MSYS2](https://www.msys2.org/)
+  </Step>
+  
+  <Step title="Install build tools">
+    ```bash
+    pacman -S make gcc yasm pkg-config
+    ```
+  </Step>
+  
+  <Step title="Follow Linux compile steps">
+    Use the same steps as Linux compilation above
+  </Step>
+</Steps>
+
+## Verify Installation
+
+After installation, verify FFmpeg is working correctly:
+
+```bash
+ffmpeg -version
+```
+
+You should see output showing the FFmpeg version, configuration, and library versions.
+
+<CodeGroup>
+```bash Example Output
+ffmpeg version 6.1 Copyright (c) 2000-2023 the FFmpeg developers
+built with gcc 11.4.0 (Ubuntu 11.4.0-1ubuntu1~22.04)
+configuration: --prefix=/usr --extra-version=0ubuntu1 ...
+libavutil      58. 29.100 / 58. 29.100
+libavcodec     60. 31.102 / 60. 31.102
+libavformat    60. 16.100 / 60. 16.100
+libavdevice    60.  3.100 / 60.  3.100
+libavfilter     9. 12.100 /  9. 12.100
+libswscale      7.  5.100 /  7.  5.100
+libswresample   4. 12.100 /  4. 12.100
+```
+</CodeGroup>
+
+## Build Options
+
+When compiling from source, you can configure FFmpeg with various options:
+
+<Note>
+**Out-of-tree builds**: You can build FFmpeg in a separate directory by using an absolute path when launching configure:
+```bash
+/path/to/ffmpeg/configure
+```
+</Note>
+
+<Warning>
+**Package Maintainers**: It is recommended to build FFmpeg twice:
+1. First with minimal external dependencies for core libraries
+2. Then with full dependencies (which may depend on 3rd party packages)
+
+This avoids circular dependencies during build.
+</Warning>
+
+## Next Steps
+
+<Card title="Quick Start Guide" icon="play" href="/quickstart">
+  Learn how to use FFmpeg with basic commands and examples
+</Card>

@@ -1,0 +1,677 @@
+---
+title: libavformat
+description: I/O and muxing/demuxing library for handling media container formats
+---
+
+libavformat is FFmpeg's library for dealing with various media container formats. It handles demuxing (splitting media files into streams) and muxing (combining streams into container formats), as well as I/O operations.
+
+## Purpose and Capabilities
+
+libavformat provides:
+
+- **Demuxing**: Reading and parsing container formats (MP4, MKV, AVI, etc.)
+- **Muxing**: Writing streams to container formats
+- **I/O Module**: Protocol support (file, HTTP, RTMP, TCP, etc.)
+- **Stream Information**: Extracting metadata and stream parameters
+- **Seeking**: Random access within media files
+- **Network Streaming**: Live streaming protocols
+
+## Key Concepts
+
+### AVFormatContext
+
+The central structure for both demuxing and muxing:
+
+- Contains format information (input/output format)
+- Array of AVStream objects (elementary streams)
+- I/O context for reading/writing data
+- Metadata (title, artist, etc.)
+
+### Workflow
+
+<Tabs>
+  <Tab title="Demuxing">
+    <Steps>
+      <Step title="Open Input">
+        Use `avformat_open_input()` to open and detect format
+      </Step>
+      
+      <Step title="Find Streams">
+        Call `avformat_find_stream_info()` to read stream information
+      </Step>
+      
+      <Step title="Read Packets">
+        Use `av_read_frame()` in a loop to read packets
+      </Step>
+      
+      <Step title="Close">
+        Call `avformat_close_input()` to clean up
+      </Step>
+    </Steps>
+  </Tab>
+  
+  <Tab title="Muxing">
+    <Steps>
+      <Step title="Allocate Context">
+        Use `avformat_alloc_output_context2()` to create output context
+      </Step>
+      
+      <Step title="Add Streams">
+        Create AVStream for each stream with `avformat_new_stream()`
+      </Step>
+      
+      <Step title="Open Output">
+        Open I/O with `avio_open()` and write header with `avformat_write_header()`
+      </Step>
+      
+      <Step title="Write Packets">
+        Use `av_interleaved_write_frame()` to write packets
+      </Step>
+      
+      <Step title="Finalize">
+        Call `av_write_trailer()` and close I/O
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+## Key Functions
+
+### Initialization and Cleanup
+
+#### avformat_alloc_context()
+
+Allocates an AVFormatContext.
+
+```c
+AVFormatContext *avformat_alloc_context(void);
+```
+
+**Returns:** Newly allocated context or NULL on failure
+
+#### avformat_free_context()
+
+Frees an AVFormatContext and all its streams.
+
+```c
+void avformat_free_context(AVFormatContext *s);
+```
+
+#### avformat_network_init()
+
+Initializes network components (required for network protocols).
+
+```c
+int avformat_network_init(void);
+```
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+if (avformat_network_init() < 0) {
+    fprintf(stderr, "Failed to initialize network\n");
+    return -1;
+}
+```
+
+### Demuxing Functions
+
+#### avformat_open_input()
+
+Opens an input stream and reads the header.
+
+```c
+int avformat_open_input(AVFormatContext **ps, const char *url,
+                       const AVInputFormat *fmt, AVDictionary **options);
+```
+
+**Parameters:**
+- `ps`: Pointer to user-supplied AVFormatContext (or NULL)
+- `url`: URL/path of the stream to open
+- `fmt`: Format to use (NULL for auto-detection)
+- `options`: Dictionary of format-specific options
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+AVFormatContext *fmt_ctx = NULL;
+if (avformat_open_input(&fmt_ctx, "input.mp4", NULL, NULL) < 0) {
+    fprintf(stderr, "Could not open input file\n");
+    return -1;
+}
+```
+
+#### avformat_find_stream_info()
+
+Reads packets to get stream information.
+
+```c
+int avformat_find_stream_info(AVFormatContext *ic, AVDictionary **options);
+```
+
+**Parameters:**
+- `ic`: Format context
+- `options`: Array of dictionaries (one per stream) for decoder options
+
+**Returns:** >=0 on success, negative error code on failure
+
+**Example:**
+```c
+if (avformat_find_stream_info(fmt_ctx, NULL) < 0) {
+    fprintf(stderr, "Could not find stream information\n");
+    return -1;
+}
+
+// Print information about the file
+av_dump_format(fmt_ctx, 0, "input.mp4", 0);
+```
+
+#### av_read_frame()
+
+Reads the next packet from the input.
+
+```c
+int av_read_frame(AVFormatContext *s, AVPacket *pkt);
+```
+
+**Parameters:**
+- `s`: Format context
+- `pkt`: Packet structure to fill
+
+**Returns:** 0 on success, AVERROR_EOF on end of file, or negative error code
+
+**Example:**
+```c
+AVPacket *pkt = av_packet_alloc();
+while (av_read_frame(fmt_ctx, pkt) >= 0) {
+    // Process packet based on stream index
+    if (pkt->stream_index == video_stream_idx) {
+        // Decode video packet
+    }
+    av_packet_unref(pkt);
+}
+av_packet_free(&pkt);
+```
+
+#### avformat_close_input()
+
+Closes an opened input AVFormatContext.
+
+```c
+void avformat_close_input(AVFormatContext **s);
+```
+
+**Example:**
+```c
+avformat_close_input(&fmt_ctx); // fmt_ctx is set to NULL
+```
+
+### Muxing Functions
+
+#### avformat_alloc_output_context2()
+
+Allocates an AVFormatContext for an output format.
+
+```c
+int avformat_alloc_output_context2(AVFormatContext **ctx, 
+                                   const AVOutputFormat *oformat,
+                                   const char *format_name, 
+                                   const char *filename);
+```
+
+**Parameters:**
+- `ctx`: Pointer to allocated context (set by this function)
+- `oformat`: Output format (NULL to auto-detect from filename/format_name)
+- `format_name`: Name of format ("mp4", "matroska", etc.)
+- `filename`: Filename for auto-detection
+
+**Returns:** >=0 on success, negative error code on failure
+
+**Example:**
+```c
+AVFormatContext *out_ctx = NULL;
+if (avformat_alloc_output_context2(&out_ctx, NULL, NULL, "output.mp4") < 0) {
+    fprintf(stderr, "Could not create output context\n");
+    return -1;
+}
+```
+
+#### avformat_new_stream()
+
+Adds a new stream to a media file.
+
+```c
+AVStream *avformat_new_stream(AVFormatContext *s, const AVCodec *c);
+```
+
+**Parameters:**
+- `s`: Format context
+- `c`: Codec (can be NULL)
+
+**Returns:** Newly created stream or NULL on error
+
+**Example:**
+```c
+AVStream *out_stream = avformat_new_stream(out_ctx, NULL);
+if (!out_stream) {
+    fprintf(stderr, "Failed to create stream\n");
+    return -1;
+}
+
+// Copy codec parameters
+avcodec_parameters_copy(out_stream->codecpar, in_stream->codecpar);
+out_stream->codecpar->codec_tag = 0;
+```
+
+#### avformat_write_header()
+
+Allocates stream private data and writes the stream header.
+
+```c
+int avformat_write_header(AVFormatContext *s, AVDictionary **options);
+```
+
+**Parameters:**
+- `s`: Format context
+- `options`: Dictionary of muxer options
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+if (avformat_write_header(out_ctx, NULL) < 0) {
+    fprintf(stderr, "Error writing header\n");
+    return -1;
+}
+```
+
+#### av_interleaved_write_frame()
+
+Writes a packet to an output media file, ensuring correct interleaving.
+
+```c
+int av_interleaved_write_frame(AVFormatContext *s, AVPacket *pkt);
+```
+
+**Parameters:**
+- `s`: Format context
+- `pkt`: Packet to write (can be NULL to flush buffers)
+
+**Returns:** 0 on success, negative error code on failure
+
+**Example:**
+```c
+AVPacket *pkt = av_packet_alloc();
+// ... encode frame to packet ...
+
+// Rescale timestamps to output stream timebase
+av_packet_rescale_ts(pkt, in_stream->time_base, out_stream->time_base);
+pkt->stream_index = out_stream->index;
+
+if (av_interleaved_write_frame(out_ctx, pkt) < 0) {
+    fprintf(stderr, "Error writing packet\n");
+}
+av_packet_unref(pkt);
+```
+
+#### av_write_frame()
+
+Writes a packet without interleaving (must handle interleaving yourself).
+
+```c
+int av_write_frame(AVFormatContext *s, AVPacket *pkt);
+```
+
+<Note>
+Prefer `av_interleaved_write_frame()` unless you have a specific reason to handle interleaving yourself.
+</Note>
+
+#### av_write_trailer()
+
+Writes the stream trailer and finalizes the output.
+
+```c
+int av_write_trailer(AVFormatContext *s);
+```
+
+**Returns:** 0 on success, negative error code on failure
+
+### Stream Information
+
+#### av_find_best_stream()
+
+Finds the "best" stream of a specific type.
+
+```c
+int av_find_best_stream(AVFormatContext *ic, enum AVMediaType type,
+                       int wanted_stream_nb, int related_stream,
+                       const AVCodec **decoder_ret, int flags);
+```
+
+**Parameters:**
+- `ic`: Format context
+- `type`: Stream type (AVMEDIA_TYPE_VIDEO, AVMEDIA_TYPE_AUDIO, etc.)
+- `wanted_stream_nb`: User-requested stream number (-1 for automatic)
+- `related_stream`: Try to find a stream related to this one (-1 for none)
+- `decoder_ret`: Decoder for the selected stream (can be NULL)
+- `flags`: Flags (currently unused)
+
+**Returns:** Stream index or negative error code
+
+**Example:**
+```c
+int video_stream_idx = av_find_best_stream(fmt_ctx, AVMEDIA_TYPE_VIDEO, 
+                                           -1, -1, NULL, 0);
+if (video_stream_idx < 0) {
+    fprintf(stderr, "Could not find video stream\n");
+    return -1;
+}
+
+AVStream *video_stream = fmt_ctx->streams[video_stream_idx];
+printf("Video codec: %s\n", 
+       avcodec_get_name(video_stream->codecpar->codec_id));
+```
+
+### Seeking
+
+#### av_seek_frame()
+
+Seeks to timestamp in a specific stream.
+
+```c
+int av_seek_frame(AVFormatContext *s, int stream_index, 
+                 int64_t timestamp, int flags);
+```
+
+**Parameters:**
+- `s`: Format context
+- `stream_index`: Stream index (-1 for default stream)
+- `timestamp`: Target timestamp
+- `flags`: Seeking flags (AVSEEK_FLAG_BACKWARD, AVSEEK_FLAG_ANY, etc.)
+
+**Returns:** >=0 on success, negative error code on failure
+
+**Example:**
+```c
+// Seek to 10 seconds in video stream
+int64_t seek_target = av_rescale_q(10 * AV_TIME_BASE, AV_TIME_BASE_Q,
+                                   video_stream->time_base);
+
+if (av_seek_frame(fmt_ctx, video_stream_idx, seek_target, 
+                  AVSEEK_FLAG_BACKWARD) < 0) {
+    fprintf(stderr, "Error seeking\n");
+}
+
+// Flush codec buffers after seeking
+avcodec_flush_buffers(codec_ctx);
+```
+
+### I/O Functions
+
+#### avio_open()
+
+Creates and initializes an AVIOContext for accessing the resource.
+
+```c
+int avio_open(AVIOContext **s, const char *url, int flags);
+```
+
+**Parameters:**
+- `s`: Pointer to AVIOContext pointer
+- `url`: URL to open
+- `flags`: AVIO_FLAG_READ, AVIO_FLAG_WRITE, or AVIO_FLAG_READ_WRITE
+
+**Returns:** >=0 on success, negative error code on failure
+
+**Example:**
+```c
+if (!(out_ctx->oformat->flags & AVFMT_NOFILE)) {
+    if (avio_open(&out_ctx->pb, "output.mp4", AVIO_FLAG_WRITE) < 0) {
+        fprintf(stderr, "Could not open output file\n");
+        return -1;
+    }
+}
+```
+
+#### avio_close()
+
+Closes the resource accessed by the AVIOContext.
+
+```c
+int avio_close(AVIOContext *s);
+```
+
+## Usage Patterns
+
+### Simple Demuxing
+
+```c
+#include <libavformat/avformat.h>
+
+int demux_file(const char *input_file) {
+    AVFormatContext *fmt_ctx = NULL;
+    int ret;
+    
+    // Open input
+    if ((ret = avformat_open_input(&fmt_ctx, input_file, NULL, NULL)) < 0) {
+        fprintf(stderr, "Cannot open input file\n");
+        return ret;
+    }
+    
+    // Retrieve stream information
+    if ((ret = avformat_find_stream_info(fmt_ctx, NULL)) < 0) {
+        fprintf(stderr, "Cannot find stream information\n");
+        goto end;
+    }
+    
+    // Find video stream
+    int video_idx = av_find_best_stream(fmt_ctx, AVMEDIA_TYPE_VIDEO,
+                                        -1, -1, NULL, 0);
+    if (video_idx < 0) {
+        fprintf(stderr, "Cannot find video stream\n");
+        ret = video_idx;
+        goto end;
+    }
+    
+    printf("Format: %s\n", fmt_ctx->iformat->long_name);
+    printf("Duration: %ld seconds\n", fmt_ctx->duration / AV_TIME_BASE);
+    printf("Bitrate: %ld kb/s\n", fmt_ctx->bit_rate / 1000);
+    
+    AVStream *video_stream = fmt_ctx->streams[video_idx];
+    printf("Video codec: %s\n", 
+           avcodec_get_name(video_stream->codecpar->codec_id));
+    printf("Resolution: %dx%d\n",
+           video_stream->codecpar->width,
+           video_stream->codecpar->height);
+    
+    // Read packets
+    AVPacket *pkt = av_packet_alloc();
+    while (av_read_frame(fmt_ctx, pkt) >= 0) {
+        if (pkt->stream_index == video_idx) {
+            printf("Video packet: pts=%ld dts=%ld size=%d\n",
+                   pkt->pts, pkt->dts, pkt->size);
+        }
+        av_packet_unref(pkt);
+    }
+    
+    av_packet_free(&pkt);
+    ret = 0;
+    
+end:
+    avformat_close_input(&fmt_ctx);
+    return ret;
+}
+```
+
+### Remuxing (Format Conversion)
+
+```c
+int remux_file(const char *input_file, const char *output_file) {
+    AVFormatContext *in_ctx = NULL, *out_ctx = NULL;
+    int ret;
+    
+    // Open input
+    if ((ret = avformat_open_input(&in_ctx, input_file, NULL, NULL)) < 0)
+        return ret;
+    
+    if ((ret = avformat_find_stream_info(in_ctx, NULL)) < 0)
+        goto end;
+    
+    // Create output context
+    if ((ret = avformat_alloc_output_context2(&out_ctx, NULL, NULL, 
+                                              output_file)) < 0)
+        goto end;
+    
+    // Copy streams
+    for (int i = 0; i < in_ctx->nb_streams; i++) {
+        AVStream *in_stream = in_ctx->streams[i];
+        AVStream *out_stream = avformat_new_stream(out_ctx, NULL);
+        if (!out_stream) {
+            ret = AVERROR_UNKNOWN;
+            goto end;
+        }
+        
+        // Copy codec parameters
+        ret = avcodec_parameters_copy(out_stream->codecpar, 
+                                      in_stream->codecpar);
+        if (ret < 0)
+            goto end;
+        
+        out_stream->codecpar->codec_tag = 0;
+    }
+    
+    // Open output file
+    if (!(out_ctx->oformat->flags & AVFMT_NOFILE)) {
+        ret = avio_open(&out_ctx->pb, output_file, AVIO_FLAG_WRITE);
+        if (ret < 0)
+            goto end;
+    }
+    
+    // Write header
+    ret = avformat_write_header(out_ctx, NULL);
+    if (ret < 0)
+        goto end;
+    
+    // Copy packets
+    AVPacket *pkt = av_packet_alloc();
+    while (av_read_frame(in_ctx, pkt) >= 0) {
+        AVStream *in_stream = in_ctx->streams[pkt->stream_index];
+        AVStream *out_stream = out_ctx->streams[pkt->stream_index];
+        
+        // Rescale timestamps
+        av_packet_rescale_ts(pkt, in_stream->time_base, 
+                           out_stream->time_base);
+        
+        ret = av_interleaved_write_frame(out_ctx, pkt);
+        if (ret < 0)
+            break;
+        
+        av_packet_unref(pkt);
+    }
+    av_packet_free(&pkt);
+    
+    // Write trailer
+    av_write_trailer(out_ctx);
+    
+end:
+    avformat_close_input(&in_ctx);
+    if (out_ctx && !(out_ctx->oformat->flags & AVFMT_NOFILE))
+        avio_close(out_ctx->pb);
+    avformat_free_context(out_ctx);
+    return ret;
+}
+```
+
+## Network Protocols
+
+libavformat supports various network protocols:
+
+| Protocol | Description | Example URL |
+|----------|-------------|-------------|
+| HTTP | HTTP streaming | http://example.com/video.mp4 |
+| HTTPS | Secure HTTP | https://example.com/stream.m3u8 |
+| RTMP | Real-Time Messaging | rtmp://server/live/stream |
+| RTSP | Real-Time Streaming | rtsp://camera/stream |
+| UDP | User Datagram Protocol | udp://239.0.0.1:1234 |
+| TCP | Transmission Control | tcp://server:port |
+| FTP | File Transfer Protocol | ftp://server/path/file.mp4 |
+
+### Network Example
+
+```c
+// Initialize network components
+avformat_network_init();
+
+AVFormatContext *fmt_ctx = NULL;
+AVDictionary *options = NULL;
+
+// Set network options
+av_dict_set(&options, "timeout", "5000000", 0); // 5 seconds
+av_dict_set(&options, "user_agent", "MyApp/1.0", 0);
+
+// Open network stream
+if (avformat_open_input(&fmt_ctx, "http://example.com/stream.mp4",
+                       NULL, &options) < 0) {
+    fprintf(stderr, "Cannot open network stream\n");
+}
+
+av_dict_free(&options);
+// ... process stream ...
+avformat_close_input(&fmt_ctx);
+avformat_network_deinit();
+```
+
+## Metadata Handling
+
+```c
+// Read metadata
+AVDictionaryEntry *tag = NULL;
+while ((tag = av_dict_iterate(fmt_ctx->metadata, tag))) {
+    printf("%s: %s\n", tag->key, tag->value);
+}
+
+// Write metadata
+av_dict_set(&out_ctx->metadata, "title", "My Video", 0);
+av_dict_set(&out_ctx->metadata, "artist", "John Doe", 0);
+av_dict_set(&out_ctx->metadata, "year", "2024", 0);
+```
+
+## Common Container Formats
+
+| Format | Extension | Description |
+|--------|-----------|-------------|
+| MP4 | .mp4, .m4v | ISO base media format |
+| Matroska | .mkv, .webm | Flexible container format |
+| AVI | .avi | Audio Video Interleave |
+| MPEG-TS | .ts, .mts | MPEG Transport Stream |
+| FLV | .flv | Flash Video |
+| MOV | .mov | QuickTime |
+| WebM | .webm | Web-optimized media |
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Always Call avformat_find_stream_info()">
+    Many formats don't have complete header information. This function reads some frames to determine stream parameters accurately.
+  </Accordion>
+  
+  <Accordion title="Use av_interleaved_write_frame()">
+    For muxing, prefer `av_interleaved_write_frame()` over `av_write_frame()` to ensure proper packet interleaving.
+  </Accordion>
+  
+  <Accordion title="Rescale Timestamps">
+    Always rescale timestamps when copying packets between contexts with different timebases using `av_packet_rescale_ts()`.
+  </Accordion>
+  
+  <Accordion title="Flush After Seeking">
+    After seeking, flush decoder buffers with `avcodec_flush_buffers()` to avoid stale frames.
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [libavcodec](/libraries/libavcodec) - Encoding and decoding
+- [libavio](/libraries/libavformat#io-functions) - I/O operations
+- [libavutil](/libraries/libavutil) - Common utilities

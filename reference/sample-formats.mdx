@@ -1,0 +1,471 @@
+---
+title: Audio Sample Formats
+description: Audio sample format reference for FFmpeg
+---
+
+## Overview
+
+Audio sample formats define how digital audio data is stored and represented in memory. FFmpeg supports various sample formats with different bit depths, data types, and memory layouts.
+
+## Format Naming Convention
+
+Sample formats follow the pattern `AV_SAMPLE_FMT_<TYPE>[P]`:
+
+- **TYPE**: Data type and bit depth
+- **P**: Planar format (optional suffix)
+
+## Listing Available Formats
+
+```bash
+ffmpeg -sample_fmts
+```
+
+Query format information:
+
+```bash
+ffprobe -show_streams -select_streams a input.mp4
+```
+
+## Sample Format Types
+
+### Integer Formats
+
+#### AV_SAMPLE_FMT_U8
+
+**Unsigned 8-bit integer**
+- **Range**: 0 to 255
+- **Bit Depth**: 8 bits
+- **Layout**: Packed (interleaved)
+- **Use**: Low-quality audio, embedded systems
+
+```bash
+ffmpeg -i input.mp3 -sample_fmt u8 output.wav
+```
+
+#### AV_SAMPLE_FMT_S16
+
+**Signed 16-bit integer**
+- **Range**: -32,768 to 32,767
+- **Bit Depth**: 16 bits
+- **Layout**: Packed (interleaved)
+- **Use**: CD audio, most common format
+
+```bash
+ffmpeg -i input.mp3 -sample_fmt s16 output.wav
+```
+
+**Characteristics:**
+- Standard for PCM audio
+- 96 dB dynamic range (theoretical)
+- Low CPU overhead
+- Compatible with most hardware
+
+#### AV_SAMPLE_FMT_S32
+
+**Signed 32-bit integer**
+- **Range**: -2,147,483,648 to 2,147,483,647
+- **Bit Depth**: 32 bits
+- **Layout**: Packed (interleaved)
+- **Use**: High-resolution audio, professional DAWs
+
+```bash
+ffmpeg -i input.flac -sample_fmt s32 output.wav
+```
+
+**Characteristics:**
+- 192 dB dynamic range (theoretical)
+- Used in 24-bit audio (stored in 32-bit container)
+- Professional audio production
+
+#### AV_SAMPLE_FMT_S64
+
+**Signed 64-bit integer**
+- **Range**: -(2^63) to (2^63)-1
+- **Bit Depth**: 64 bits
+- **Layout**: Packed (interleaved)
+- **Use**: Specialized high-precision applications
+
+### Floating-Point Formats
+
+#### AV_SAMPLE_FMT_FLT
+
+**Single-precision float**
+- **Range**: -1.0 to +1.0 (normal), beyond for clipping
+- **Precision**: 32-bit float (~7 decimal digits)
+- **Layout**: Packed (interleaved)
+- **Use**: Audio processing, DSP, effects
+
+```bash
+ffmpeg -i input.mp3 -sample_fmt flt -acodec pcm_f32le output.wav
+```
+
+**Characteristics:**
+- Native format for most audio processing
+- Full volume at ±1.0 (0 dBFS)
+- Values beyond ±1.0 indicate clipping
+- Headroom for DSP calculations
+
+#### AV_SAMPLE_FMT_DBL
+
+**Double-precision float**
+- **Range**: -1.0 to +1.0 (normal)
+- **Precision**: 64-bit float (~15 decimal digits)
+- **Layout**: Packed (interleaved)
+- **Use**: High-precision processing, scientific applications
+
+```bash
+ffmpeg -i input.wav -sample_fmt dbl -acodec pcm_f64le output.wav
+```
+
+**Characteristics:**
+- Maximum precision for audio calculations
+- Prevents precision loss in complex processing chains
+- Higher CPU and memory overhead
+
+## Planar vs Packed Layouts
+
+### Packed (Interleaved) Formats
+
+**Layout**: Samples from all channels interleaved in memory
+
+**Example (Stereo S16):**
+```
+L0 R0 L1 R1 L2 R2 L3 R3 ...
+```
+
+**Formats:**
+- `u8`, `s16`, `s32`, `s64`
+- `flt`, `dbl`
+
+**Advantages:**
+- Single memory buffer
+- Standard for most audio APIs
+- Efficient for playback
+
+### Planar Formats
+
+**Layout**: Each channel in separate memory plane
+
+**Example (Stereo S16P):**
+```
+Plane 0: L0 L1 L2 L3 ...
+Plane 1: R0 R1 R2 R3 ...
+```
+
+**Formats:**
+- `u8p`, `s16p`, `s32p`, `s64p`
+- `fltp`, `dblp`
+
+**Advantages:**
+- Easier per-channel processing
+- Better cache locality for DSP
+- Preferred by many codecs (AAC, Opus, Vorbis)
+
+**Conversion Example:**
+```bash
+# Packed to planar
+ffmpeg -i input.wav -sample_fmt s16p output.wav
+
+# Planar to packed
+ffmpeg -i input.wav -sample_fmt s16 output.wav
+```
+
+## Planar Format Details
+
+### AV_SAMPLE_FMT_U8P
+
+**Unsigned 8-bit, planar**
+```bash
+ffmpeg -i input.mp3 -sample_fmt u8p output.wav
+```
+
+### AV_SAMPLE_FMT_S16P
+
+**Signed 16-bit, planar**
+```bash
+ffmpeg -i input.mp3 -sample_fmt s16p output.wav
+```
+
+### AV_SAMPLE_FMT_S32P
+
+**Signed 32-bit, planar**
+```bash
+ffmpeg -i input.flac -sample_fmt s32p output.wav
+```
+
+### AV_SAMPLE_FMT_S64P
+
+**Signed 64-bit, planar**
+
+### AV_SAMPLE_FMT_FLTP
+
+**Float, planar**
+```bash
+ffmpeg -i input.mp3 -sample_fmt fltp -acodec pcm_f32le output.wav
+```
+
+**Use Case:** Most audio filters and codecs prefer this format internally.
+
+### AV_SAMPLE_FMT_DBLP
+
+**Double, planar**
+```bash
+ffmpeg -i input.wav -sample_fmt dblp -acodec pcm_f64le output.wav
+```
+
+## Format Conversion
+
+### Basic Conversion
+
+```bash
+# Convert to 16-bit
+ffmpeg -i input.mp3 -sample_fmt s16 output.wav
+
+# Convert to float
+ffmpeg -i input.mp3 -sample_fmt flt output.wav
+
+# Convert to planar float
+ffmpeg -i input.mp3 -sample_fmt fltp output.wav
+```
+
+### With Sample Rate Conversion
+
+```bash
+ffmpeg -i input.mp3 -ar 48000 -sample_fmt s16 output.wav
+```
+
+### High-Quality Resampling
+
+```bash
+ffmpeg -i input.wav -sample_fmt s32 -ar 96000 -af "aresample=resampler=soxr" output.flac
+```
+
+## Codec Requirements
+
+### Common Codec Formats
+
+**AAC Encoder:**
+```bash
+ffmpeg -i input.wav -c:a aac -sample_fmt fltp output.m4a
+```
+Preferred: `fltp` (planar float)
+
+**MP3 Encoder:**
+```bash
+ffmpeg -i input.wav -c:a libmp3lame -sample_fmt s16p output.mp3
+```
+Preferred: `s16p`, `fltp`
+
+**FLAC Encoder:**
+```bash
+ffmpeg -i input.wav -c:a flac -sample_fmt s16 output.flac
+```
+Supports: `s16`, `s32`
+
+**Opus Encoder:**
+```bash
+ffmpeg -i input.wav -c:a libopus -sample_fmt flt output.opus
+```
+Preferred: `flt`, `fltp`
+
+**Vorbis Encoder:**
+```bash
+ffmpeg -i input.wav -c:a libvorbis -sample_fmt fltp output.ogg
+```
+Preferred: `fltp`
+
+### PCM Codecs
+
+```bash
+# PCM signed 16-bit little-endian
+ffmpeg -i input.mp3 -acodec pcm_s16le -sample_fmt s16 output.wav
+
+# PCM signed 24-bit little-endian
+ffmpeg -i input.wav -acodec pcm_s24le -sample_fmt s32 output.wav
+
+# PCM float 32-bit little-endian
+ffmpeg -i input.mp3 -acodec pcm_f32le -sample_fmt flt output.wav
+
+# PCM float 64-bit little-endian
+ffmpeg -i input.wav -acodec pcm_f64le -sample_fmt dbl output.wav
+```
+
+## Audio Processing
+
+### Filter Chain
+
+Most audio filters work with float formats internally:
+
+```bash
+ffmpeg -i input.mp3 -af "volume=1.5,equalizer=f=1000:t=q:w=1:g=5" -sample_fmt fltp output.wav
+```
+
+### Normalization
+
+```bash
+# Peak normalization
+ffmpeg -i input.mp3 -af "loudnorm" -sample_fmt fltp output.wav
+
+# RMS normalization
+ffmpeg -i input.mp3 -af "dynaudnorm" -sample_fmt s16 output.wav
+```
+
+### Channel Layouts
+
+```bash
+# Stereo to mono
+ffmpeg -i stereo.mp3 -ac 1 -sample_fmt s16 mono.wav
+
+# Mono to stereo
+ffmpeg -i mono.mp3 -ac 2 -sample_fmt s16 stereo.wav
+
+# 5.1 downmix to stereo
+ffmpeg -i surround.ac3 -ac 2 -sample_fmt fltp stereo.wav
+```
+
+## Bit Depth and Dynamic Range
+
+### Theoretical Dynamic Range
+
+- **8-bit (U8)**: ~48 dB
+- **16-bit (S16)**: ~96 dB
+- **24-bit (S32)**: ~144 dB
+- **32-bit float (FLT)**: ~192 dB (practical)
+- **64-bit float (DBL)**: ~1528 dB (practical)
+
+### Quality Recommendations
+
+**Standard Quality:**
+- Sample Format: `s16`
+- Sample Rate: 44.1 kHz or 48 kHz
+- Use: Streaming, podcasts, voice
+
+**High Quality:**
+- Sample Format: `s32` (24-bit)
+- Sample Rate: 48 kHz or 96 kHz
+- Use: Music production, archival
+
+**Processing:**
+- Sample Format: `flt` or `fltp`
+- Sample Rate: Native or higher
+- Use: Audio effects, DSP chains
+
+## Performance Considerations
+
+### Memory Usage
+
+**Bytes per sample:**
+- `u8` / `u8p`: 1 byte
+- `s16` / `s16p`: 2 bytes
+- `s32` / `s32p`: 4 bytes
+- `s64` / `s64p`: 8 bytes
+- `flt` / `fltp`: 4 bytes
+- `dbl` / `dblp`: 8 bytes
+
+**Example (1 minute stereo at 48 kHz):**
+- S16: 48000 × 60 × 2 × 2 = 11.52 MB
+- FLT: 48000 × 60 × 2 × 4 = 23.04 MB
+- DBL: 48000 × 60 × 2 × 8 = 46.08 MB
+
+### CPU Considerations
+
+**Integer Formats (U8, S16, S32):**
+- Fast processing on all CPUs
+- Direct hardware support
+- No conversion overhead for playback
+
+**Float Formats (FLT, DBL):**
+- Requires FPU/SSE instructions
+- Better for DSP operations
+- Prevents integer overflow
+- May need conversion for playback
+
+### Planar Benefits
+
+```bash
+# Planar format for codec encoding
+ffmpeg -i input.wav -sample_fmt s16p -c:a aac output.m4a
+```
+
+- Better cache performance
+- SIMD optimization friendly
+- Preferred by modern codecs
+
+## Common Use Cases
+
+### CD Audio
+
+```bash
+ffmpeg -i input.flac -ar 44100 -sample_fmt s16 -c:a pcm_s16le cd_audio.wav
+```
+
+### Broadcast Audio
+
+```bash
+ffmpeg -i input.wav -ar 48000 -sample_fmt s32 -c:a pcm_s24le broadcast.wav
+```
+
+### Podcast/Voice
+
+```bash
+ffmpeg -i input.wav -ar 22050 -sample_fmt s16 -c:a libmp3lame -b:a 64k podcast.mp3
+```
+
+### Music Streaming
+
+```bash
+ffmpeg -i input.flac -sample_fmt fltp -c:a aac -b:a 256k music.m4a
+```
+
+### Audio Workstation Export
+
+```bash
+ffmpeg -i multitrack.wav -sample_fmt s32 -c:a flac -compression_level 8 master.flac
+```
+
+## Floating-Point Volume Levels
+
+For float formats:
+
+- **0.0**: Silence
+- **±1.0**: Full scale (0 dBFS)
+- **> ±1.0**: Clipping/beyond full scale
+
+```bash
+# Check for clipping in float audio
+ffmpeg -i input.wav -af "astats" -f null -
+```
+
+## Data Layout Details
+
+### Packed Layout (Stereo S16)
+
+```
+Memory: [L0L L0H R0L R0H L1L L1H R1L R1H ...]
+        └─L0──┘ └─R0──┘ └─L1──┘ └─R1──┘
+```
+
+### Planar Layout (Stereo S16P)
+
+```
+Plane 0: [L0L L0H L1L L1H L2L L2H ...]
+         └─L0──┘ └─L1──┘ └─L2──┘
+
+Plane 1: [R0L R0H R1L R1H R2L R2H ...]
+         └─R0──┘ └─R1──┘ └─R2──┘
+```
+
+## Source Code Location
+
+Sample format definitions: `libavutil/samplefmt.h`
+
+Key file:
+- `/home/daytona/workspace/source/libavutil/samplefmt.h` - Enum AVSampleFormat definitions
+
+## Related Concepts
+
+- **Sample Rate**: Samples per second (Hz)
+- **Bit Depth**: Bits per sample
+- **Channel Layout**: Mono, stereo, 5.1, 7.1, etc.
+- **Byte Order**: Little-endian vs big-endian
+- **Normalization**: Peak, RMS, loudness (LUFS)

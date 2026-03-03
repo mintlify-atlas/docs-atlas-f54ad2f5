@@ -1,0 +1,284 @@
+---
+title: Audio and Video Filtering
+description: Apply filters to audio and video streams using libavfilter
+---
+
+These examples demonstrate how to use libavfilter to process audio and video. Filtering allows you to apply transformations like scaling, volume adjustment, format conversion, and more.
+
+## Audio Filtering Example
+
+The audio filtering example generates a sine wave, passes it through a filter chain (volume adjustment and format conversion), and computes MD5 checksums of the output.
+
+### Filter Chain Setup
+
+The filter chain consists of:
+- **abuffer** - Input endpoint for decoded samples
+- **volume** - Adjusts volume to 0.90
+- **aformat** - Converts to desired sample format
+- **abuffersink** - Output endpoint for filtered samples
+
+```c
+static int init_filter_graph(AVFilterGraph **graph, AVFilterContext **src,
+                             AVFilterContext **sink)
+{
+    AVFilterGraph *filter_graph;
+    AVFilterContext *abuffer_ctx;
+    const AVFilter  *abuffer;
+    AVFilterContext *volume_ctx;
+    const AVFilter  *volume;
+    AVFilterContext *aformat_ctx;
+    const AVFilter  *aformat;
+    AVFilterContext *abuffersink_ctx;
+    const AVFilter  *abuffersink;
+
+    /* Create a new filtergraph, which will contain all the filters. */
+    filter_graph = avfilter_graph_alloc();
+    if (!filter_graph) {
+        fprintf(stderr, "Unable to create filter graph.\n");
+        return AVERROR(ENOMEM);
+    }
+
+    /* Create the abuffer filter */
+    abuffer = avfilter_get_by_name("abuffer");
+    abuffer_ctx = avfilter_graph_alloc_filter(filter_graph, abuffer, "src");
+
+    /* Set the filter options through the AVOptions API. */
+    av_channel_layout_describe(&INPUT_CHANNEL_LAYOUT, ch_layout, sizeof(ch_layout));
+    av_opt_set    (abuffer_ctx, "channel_layout", ch_layout,                            AV_OPT_SEARCH_CHILDREN);
+    av_opt_set    (abuffer_ctx, "sample_fmt",     av_get_sample_fmt_name(INPUT_FORMAT), AV_OPT_SEARCH_CHILDREN);
+    av_opt_set_q  (abuffer_ctx, "time_base",      (AVRational){ 1, INPUT_SAMPLERATE },  AV_OPT_SEARCH_CHILDREN);
+    av_opt_set_int(abuffer_ctx, "sample_rate",    INPUT_SAMPLERATE,                     AV_OPT_SEARCH_CHILDREN);
+
+    err = avfilter_init_str(abuffer_ctx, NULL);
+```
+
+### Creating the Volume Filter
+
+```c
+/* Create volume filter. */
+volume = avfilter_get_by_name("volume");
+volume_ctx = avfilter_graph_alloc_filter(filter_graph, volume, "volume");
+
+/* A different way of passing the options is as key/value pairs in a dictionary. */
+av_dict_set(&options_dict, "volume", AV_STRINGIFY(VOLUME_VAL), 0);
+err = avfilter_init_dict(volume_ctx, &options_dict);
+av_dict_free(&options_dict);
+```
+
+### Connecting Filters
+
+```c
+/* Connect the filters; in this simple case the filters just form a linear chain. */
+err = avfilter_link(abuffer_ctx, 0, volume_ctx, 0);
+if (err >= 0)
+    err = avfilter_link(volume_ctx, 0, aformat_ctx, 0);
+if (err >= 0)
+    err = avfilter_link(aformat_ctx, 0, abuffersink_ctx, 0);
+
+/* Configure the graph. */
+err = avfilter_graph_config(filter_graph, NULL);
+```
+
+### Using the Filter
+
+```c
+/* Send the frame to the input of the filtergraph. */
+err = av_buffersrc_add_frame(src, frame);
+if (err < 0) {
+    fprintf(stderr, "Error submitting the frame to the filtergraph:");
+    goto fail;
+}
+
+/* Get all the filtered output that is available. */
+while ((err = av_buffersink_get_frame(sink, frame)) >= 0) {
+    /* now do something with our filtered frame */
+    err = process_output(md5, frame);
+    if (err < 0) {
+        fprintf(stderr, "Error processing the filtered frame:");
+        goto fail;
+    }
+    av_frame_unref(frame);
+}
+```
+
+## Video Filtering Example
+
+The video filtering example opens a video file, decodes it, applies filters (scale and transpose), and displays the result as ASCII art.
+
+### Opening Input File
+
+```c
+static int open_input_file(const char *filename)
+{
+    const AVCodec *dec;
+    int ret;
+
+    if ((ret = avformat_open_input(&fmt_ctx, filename, NULL, NULL)) < 0) {
+        av_log(NULL, AV_LOG_ERROR, "Cannot open input file\n");
+        return ret;
+    }
+
+    if ((ret = avformat_find_stream_info(fmt_ctx, NULL)) < 0) {
+        av_log(NULL, AV_LOG_ERROR, "Cannot find stream information\n");
+        return ret;
+    }
+
+    /* select the video stream */
+    ret = av_find_best_stream(fmt_ctx, AVMEDIA_TYPE_VIDEO, -1, -1, &dec, 0);
+    if (ret < 0) {
+        av_log(NULL, AV_LOG_ERROR, "Cannot find a video stream in the input file\n");
+        return ret;
+    }
+    video_stream_index = ret;
+
+    /* create decoding context */
+    dec_ctx = avcodec_alloc_context3(dec);
+    avcodec_parameters_to_context(dec_ctx, fmt_ctx->streams[video_stream_index]->codecpar);
+
+    /* init the video decoder */
+    if ((ret = avcodec_open2(dec_ctx, dec, NULL)) < 0) {
+        av_log(NULL, AV_LOG_ERROR, "Cannot open video decoder\n");
+        return ret;
+    }
+
+    return 0;
+}
+```
+
+### Video Filter Initialization
+
+```c
+const char *filter_descr = "scale=78:24,transpose=cclock";
+
+static int init_filters(const char *filters_descr)
+{
+    char args[512];
+    int ret = 0;
+    const AVFilter *buffersrc  = avfilter_get_by_name("buffer");
+    const AVFilter *buffersink = avfilter_get_by_name("buffersink");
+    AVFilterInOut *outputs = avfilter_inout_alloc();
+    AVFilterInOut *inputs  = avfilter_inout_alloc();
+    AVRational time_base = fmt_ctx->streams[video_stream_index]->time_base;
+
+    filter_graph = avfilter_graph_alloc();
+
+    /* buffer video source: the decoded frames from the decoder will be inserted here. */
+    snprintf(args, sizeof(args),
+            "video_size=%dx%d:pix_fmt=%d:time_base=%d/%d:pixel_aspect=%d/%d",
+            dec_ctx->width, dec_ctx->height, dec_ctx->pix_fmt,
+            time_base.num, time_base.den,
+            dec_ctx->sample_aspect_ratio.num, dec_ctx->sample_aspect_ratio.den);
+
+    ret = avfilter_graph_create_filter(&buffersrc_ctx, buffersrc, "in",
+                                       args, NULL, filter_graph);
+```
+
+### Parsing Filter Description
+
+```c
+outputs->name       = av_strdup("in");
+outputs->filter_ctx = buffersrc_ctx;
+outputs->pad_idx    = 0;
+outputs->next       = NULL;
+
+inputs->name       = av_strdup("out");
+inputs->filter_ctx = buffersink_ctx;
+inputs->pad_idx    = 0;
+inputs->next       = NULL;
+
+if ((ret = avfilter_graph_parse_ptr(filter_graph, filters_descr,
+                                &inputs, &outputs, NULL)) < 0)
+    goto end;
+
+if ((ret = avfilter_graph_config(filter_graph, NULL)) < 0)
+    goto end;
+```
+
+### Processing Video Frames
+
+```c
+while (1) {
+    if ((ret = av_read_frame(fmt_ctx, packet)) < 0)
+        break;
+
+    if (packet->stream_index == video_stream_index) {
+        ret = avcodec_send_packet(dec_ctx, packet);
+
+        while (ret >= 0) {
+            ret = avcodec_receive_frame(dec_ctx, frame);
+            if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF) {
+                break;
+            }
+
+            frame->pts = frame->best_effort_timestamp;
+
+            /* push the decoded frame into the filtergraph */
+            if (av_buffersrc_add_frame_flags(buffersrc_ctx, frame, AV_BUFFERSRC_FLAG_KEEP_REF) < 0) {
+                av_log(NULL, AV_LOG_ERROR, "Error while feeding the filtergraph\n");
+                break;
+            }
+
+            /* pull filtered frames from the filtergraph */
+            while (1) {
+                ret = av_buffersink_get_frame(buffersink_ctx, filt_frame);
+                if (ret == AVERROR(EAGAIN) || ret == AVERROR_EOF)
+                    break;
+                display_frame(filt_frame, buffersink_ctx->inputs[0]->time_base);
+                av_frame_unref(filt_frame);
+            }
+            av_frame_unref(frame);
+        }
+    }
+    av_packet_unref(packet);
+}
+```
+
+## Key Patterns
+
+### Filter Graph Structure
+
+1. **Create filter graph**: `avfilter_graph_alloc()`
+2. **Create filter contexts**: `avfilter_graph_alloc_filter()` or `avfilter_graph_create_filter()`
+3. **Set filter parameters**: `av_opt_set()` or init with options string
+4. **Connect filters**: `avfilter_link()` or parse filter description
+5. **Configure graph**: `avfilter_graph_config()`
+
+### Three Ways to Set Filter Options
+
+1. **AVOptions API**: `av_opt_set()`, `av_opt_set_int()`, etc.
+2. **Dictionary**: `avfilter_init_dict()`
+3. **String**: `avfilter_init_str()`
+
+### Filter Usage Pattern
+
+1. Add frame to buffersrc: `av_buffersrc_add_frame()`
+2. Get frames from buffersink: `av_buffersink_get_frame()`
+3. Loop until `AVERROR(EAGAIN)` or `AVERROR_EOF`
+
+### Cleanup
+
+```c
+avfilter_graph_free(&filter_graph);
+avfilter_inout_free(&inputs);
+avfilter_inout_free(&outputs);
+```
+
+## Usage
+
+### Audio Filtering
+
+```bash
+./filter_audio 5.0
+```
+
+### Video Filtering
+
+```bash
+./decode_filter_video input.mp4
+```
+
+## Related Examples
+
+- [Transcoding](/api/transcoding) - Full pipeline with filtering
+- [Audio Decoding](/api/decode-audio) - Decode audio for filtering
+- [Video Decoding](/api/decode-video) - Decode video for filtering
